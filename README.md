@@ -78,7 +78,7 @@ brew install --cask EvanProgramming/overflowbar/overflowbar
 
 The community build is ad-hoc signed and is not notarized. If macOS blocks an app you downloaded from the official release, follow Apple's [Open Anyway instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
 
-OverflowBar targets macOS 15 and ships a universal Apple silicon and Intel build. The v1.5.0 macOS 26.4 release check covered a limited native-fixture workflow; macOS 15 hardware and Intel hardware were not available for physical testing. On macOS 27 and later, native icon management fails open and leaves icons accessible. See [installation and compatibility](docs/INSTALLATION.md) and [release validation](docs/RELEASE_CHECKS_V1.5.1.md).
+OverflowBar targets macOS 15 and ships a universal Apple silicon and Intel build. The v1.5.0 release check covered a limited native-fixture workflow on macOS 26.4, with physical testing on macOS 15 and Intel still pending. The macOS 27 preview uses per-app Menu Bar switches for session-only hiding and supports touch when built with Xcode 27. [Preview notes](RELEASE_NOTES_MACOS27.md) · [Installation and compatibility](docs/INSTALLATION.md) · [Release validation](docs/RELEASE_CHECKS_V1.5.1.md)
 
 ## Quick start
 
@@ -88,7 +88,7 @@ OverflowBar targets macOS 15 and ships a universal Apple silicon and Intel build
 4. Select **Hide Icons & Finish**.
 5. Click **Open OverflowBar** in the menu bar, then choose an icon.
 
-Turn off **Hide selected icons** to restore the selected icons. **Cancel** stops an active operation. **Reset Icon Selection** restores all icons and clears the selection; quitting reveals icons while keeping your saved choices.
+Turn off **Hide selected icons** and click **Apply** to restore the selected icons. **Cancel** stops an active operation. **Reset Icon Selection** restores all icons and clears the selection. Quitting reveals icons while keeping your saved choices.
 
 ## Documentation
 

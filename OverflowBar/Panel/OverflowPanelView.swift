@@ -8,6 +8,8 @@ final class OverflowPanelPresentationState: ObservableObject {
 struct OverflowPanelView: View {
     @ObservedObject var store: MenuBarItemStore
     @ObservedObject var presentation: OverflowPanelPresentationState
+    let showSettings: () -> Void
+    let onClose: () -> Void
     let onActivate: (MenuBarItem) -> Void
     let onRightActivate: (MenuBarItem) -> Void
 
@@ -53,19 +55,41 @@ struct OverflowPanelView: View {
     }
 
     private var panelContent: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                if store.overflowItems.isEmpty { Text("Choose icons in Menu Bar Settings to see them here.").foregroundStyle(.secondary).padding(.horizontal, 12) }
-                ForEach(store.overflowItems) { item in
-                    OverflowItemView(item: item, action: { onActivate(item) }, rightAction: { onRightActivate(item) })
+        HStack(spacing: 4) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    if store.overflowItems.isEmpty {
+                        Text("Choose icons in Menu Bar Settings to see them here.")
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
+                    }
+                    ForEach(store.overflowItems) { item in
+                        OverflowItemView(item: item, touchSized: store.usesAppHiding, action: { onActivate(item) }, rightAction: { onRightActivate(item) })
+                    }
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .scrollBounceBehavior(.basedOnSize)
+            if store.usesAppHiding {
+                panelButton("Settings", symbol: "gearshape", action: showSettings)
+                panelButton("Close", symbol: "xmark", action: onClose)
+                    .padding(.trailing, 6)
+            }
         }
-        .frame(height: Self.preferredHeight - 6)
-        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: store.usesAppHiding ? 56 : Self.preferredHeight - 6)
         .help(store.lastActivationError ?? store.layoutOperationMessage ?? "Select an icon to open its menu")
+    }
+
+    private func panelButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .help(title)
     }
 
     private var panelTransition: AnyTransition {

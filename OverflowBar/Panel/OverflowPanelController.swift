@@ -20,9 +20,10 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
     private var previewTimer: Timer?
     private var closeWorkItem: DispatchWorkItem?
     private weak var anchorButton: NSStatusBarButton?
+    var onDismissRequested: (() -> Void)?
     var onVisibilityChanged: ((Bool) -> Void)?
 
-    init(store: MenuBarItemStore) {
+    init(store: MenuBarItemStore, showSettings: @escaping () -> Void = {}) {
         self.store = store
         panel = OverflowPanel(contentRect: .init(x: 0, y: 0, width: 260, height: OverflowPanelView.preferredHeight), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
@@ -40,7 +41,10 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
         panel.delegate = self
-        panel.contentView = NSHostingView(rootView: OverflowPanelView(store: store, presentation: presentation, onActivate: { [weak self] item in
+        panel.contentView = NSHostingView(rootView: OverflowPanelView(store: store, presentation: presentation, showSettings: { [weak self] in
+            self?.close()
+            showSettings()
+        }, onClose: { [weak self] in self?.close() }, onActivate: { [weak self] item in
             self?.store.activate(item) { [weak self] result in
                 if result == .activated || result == .itemChanged { self?.close() }
             }
@@ -109,8 +113,8 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    func close() {
-        guard panel.isVisible else { return }
+    func close(cancelSession: Bool = true) {
+        guard panel.isVisible, closeWorkItem == nil else { return }
         previewTimer?.invalidate(); previewTimer = nil
         store.cancelPendingCapture()
         if let globalEventMonitor { NSEvent.removeMonitor(globalEventMonitor); self.globalEventMonitor = nil }
@@ -125,6 +129,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         }
         closeWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.08 : 0.15), execute: workItem)
+        if cancelSession { onDismissRequested?() }
     }
 
     deinit {
@@ -142,18 +147,22 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             let size = NSStatusBar.system.thickness
             return CGRect(x: screen.visibleFrame.maxX - size - 8, y: screen.visibleFrame.maxY, width: size, height: size)
         }
+        let nativeFrame = store.nativeControlFrame("OverflowBarControlItem")
+        let buttonFrame = store.usesAppHiding ? button.overflowBarScreenFrame ?? nativeFrame : nativeFrame ?? button.overflowBarScreenFrame
         guard let buttonFrame = MenuBarGroupGeometry.panelAnchorFrame(
-                buttonFrame: store.nativeControlFrame("OverflowBarControlItem") ?? button.overflowBarScreenFrame,
+                buttonFrame: buttonFrame,
                 fallbackFrame: fallbackFrame
               ),
               let screen = screen(containing: CGPoint(x: buttonFrame.midX, y: buttonFrame.midY)) else { return false }
         let usableFrame = usableFrame(for: screen)
         guard !usableFrame.isNull, usableFrame.width > 0, usableFrame.height > 0 else { return false }
 
-        let desiredWidth = max(CGFloat(store.overflowItems.count) * OverflowPanelView.itemSlotWidth + 16, 104)
+        let slotWidth = store.usesAppHiding ? 48 : OverflowPanelView.itemSlotWidth
+        let accessoryWidth: CGFloat = store.usesAppHiding ? 96 : 0
+        let desiredWidth = max(CGFloat(store.overflowItems.count) * slotWidth + 16, 104) + accessoryWidth
         let maximumWidth = max(96, min(720, usableFrame.width - 16))
         let width = min(desiredWidth, maximumWidth)
-        let height = OverflowPanelView.preferredHeight
+        let height: CGFloat = store.usesAppHiding ? 62 : OverflowPanelView.preferredHeight
         panel.setContentSize(.init(width: width, height: height))
 
         let minimumX = usableFrame.minX + 8

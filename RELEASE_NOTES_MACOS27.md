@@ -1,3 +1,9 @@
-# macOS 27 compatibility
+# macOS 27 preview
 
-OverflowBar v1.5 targets macOS 15 and 26. On macOS 27 or later it leaves native icons accessible, keeps its divider compact, and disables automatic native management. The new MenuBarAgent architecture is outside this release.
+OverflowBar uses macOS 27’s per-app Menu Bar switches. Select icons in OverflowBar’s Menu Bar settings, enable **Hide selected apps while OverflowBar runs**, then click **Apply**. To show an app’s icons again, deselect it and click **Apply**. [Apple’s Menu Bar settings guide](https://support.apple.com/guide/mac-help/mchlad96d366/mac)
+
+Hiding applies to all icons controlled by the same app switch. For an icon from an embedded helper, OverflowBar can use the containing app’s switch when macOS lists the icon under that app. Apple controls and apps without an identifiable switch stay under macOS’s control. To open a hidden icon, OverflowBar temporarily reveals it and clicks the original when it can verify its position. It can also use the icon’s Accessibility action. OverflowBar closes the System Settings window after each automatic visibility update, including when the window was already open. If macOS supplies no menu or window information, the next click or Escape can trigger rehide. An icon OverflowBar cannot open stays accessible for manual use.
+
+**Restore Originals** and a normal quit restore switches OverflowBar changed. If macOS interrupts recovery, launch OverflowBar again or open **System Settings → Menu Bar** to restore the switch manually.
+
+Build the preview with Xcode 27. On a touch display or Sidecar, tap to open, touch and hold for a secondary action where supported, and swipe to scroll. The preview uses app images for its macOS 27 second row. [Apple’s AppKit gesture guidance](https://developer.apple.com/documentation/appkit/gestures)

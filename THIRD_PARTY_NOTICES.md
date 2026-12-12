@@ -22,3 +22,5 @@ Pinned sources:
 The helper transport, signature validation, UI adapters, fixtures and remaining tests are OverflowBar implementation. No upstream branding, assets, profiles, appearance editor, triggers or macOS 27 management were imported. The shared transport is compatible with macOS 15; macOS 26 source attribution handles Control Center hosting.
 
 Sparkle remains an independently licensed dependency; its framework notices are retained. No paid certificate or Team ID is required for the engine helpers.
+
+The macOS 27 Accessibility discovery in `EngineWorker/Mac27Extras.swift` follows the MenuBarAgent window structure documented by [Thaw’s MenuBarAgentWindow.swift](https://github.com/thaw-app/Thaw/blob/758bf98/packages/ThawAX/Sources/ThawAXCore/MenuBarAgentWindow.swift), copyright © 2026 Toni Förster, GPLv3.

@@ -24,7 +24,7 @@ This roadmap describes possible work, not guaranteed delivery dates. macOS menu-
 
 - The v1.5 release already ships a universal arm64/x86_64 binary.
 - macOS 15 is the deployment target; physical macOS 15 and Intel acceptance remains unverified.
-- macOS 27 and later use a fail-open path; runtime behavior has not been verified.
+- The [macOS 27 source preview](../RELEASE_NOTES_MACOS27.md) uses per-app switches. Full physical validation remains open.
 - The app uses private macOS capture APIs, which remain compatibility and release-validation risks.
 - The project does not ask users to disable System Integrity Protection, upload screen captures or usage telemetry, or replace macOS Control Center.
 

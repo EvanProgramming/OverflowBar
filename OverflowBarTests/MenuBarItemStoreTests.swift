@@ -96,6 +96,59 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertTrue(preferences.layoutManagementEnabled)
     }
 
+    func testChangingSeveralIconTogglesAppliesOneLayoutOnlyAfterApply() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.layoutManagementEnabled = true
+        preferences.selectedNativeItems = ["original"]
+        let engine = StoreTestEngine(items: [item("original"), item("new")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        await waitUntil { store.items.count == 2 }
+        let original = try XCTUnwrap(store.items.first { $0.id == "original" })
+        let new = try XCTUnwrap(store.items.first { $0.id == "new" })
+
+        store.setSelected(new, selected: true)
+        store.setSelected(original, selected: false)
+
+        XCTAssertEqual(store.pendingSelectionIDs, ["new"])
+        XCTAssertEqual(store.selectedIDs, ["original"])
+        XCTAssertEqual(store.overflowItems.map(\.id), ["original"])
+        XCTAssertEqual(preferences.selectedNativeItems, ["original"])
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+
+        store.applyMenuBarChanges()
+        store.applyMenuBarChanges()
+        await waitUntil { engine.applyCount == 1 }
+        XCTAssertEqual(engine.appliedSelections, [["new"]])
+        XCTAssertEqual(store.selectedIDs, ["new"])
+        XCTAssertEqual(preferences.selectedNativeItems, ["new"])
+        XCTAssertFalse(store.canApplyMenuBarChanges)
+    }
+
+    func testTurningHidingOffInSettingsWaitsForApply() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["original"]
+        preferences.layoutManagementEnabled = true
+        let engine = StoreTestEngine(items: [item("original")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        engine.visibility?(true)
+
+        store.setPendingHidingEnabled(false)
+        XCTAssertFalse(store.pendingHidingEnabled)
+        XCTAssertTrue(store.layoutManagementEnabled)
+        XCTAssertTrue(store.groupHidden)
+        XCTAssertTrue(preferences.layoutManagementEnabled)
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+
+        store.applyMenuBarChanges()
+        await waitUntil { engine.applyCount == 1 }
+        XCTAssertEqual(engine.appliedSelections, [[]])
+        XCTAssertFalse(store.groupHidden)
+        XCTAssertFalse(preferences.layoutManagementEnabled)
+    }
+
     func testUnsupportedSystemDisablesSavedLayoutWithoutReentrantCancellation() {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }

@@ -60,12 +60,12 @@ struct SettingsView: View {
                     Label("Retry Hiding", systemImage: "arrow.clockwise")
                 }
                 .help("Reveal the menu bar, then retry hiding the selected icons.")
-                .disabled(!permissions.accessibilityGranted || !store.canRetryHiding)
+                .disabled(!permissions.accessibilityGranted || !store.canRetryHiding || store.hasPendingMenuBarChanges)
             }
             ToolbarItem {
                 Menu {
                     Button("Refresh Icons", systemImage: "arrow.clockwise") { store.refresh() }
-                    Button("Reveal Icons", systemImage: "eye") { store.revealOriginals() }
+                    Button(store.usesAppHiding ? "Restore Originals" : "Reveal Icons", systemImage: "eye") { store.revealOriginals() }
                     Divider()
                     Button("Reset Icon Selection…", systemImage: "trash", role: .destructive) {
                         showingResetConfirmation = true
@@ -108,17 +108,33 @@ struct SettingsView: View {
     }
 
     private var menuBarSection: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .top, spacing: 16) {
+                heading("Menu Bar", detail: "Choose which icons to hide, then click Apply.")
+                Spacer(minLength: 0)
+                Button("Apply", action: store.applyMenuBarChanges)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.accentColor)
+                    .disabled(!store.canApplyMenuBarChanges || (store.pendingHidingEnabled && !permissions.accessibilityGranted))
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+
+            menuBarOptions
+        }
+    }
+
+    private var menuBarOptions: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                heading("Menu Bar", detail: "Choose which icons to keep in OverflowBar.")
-
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        Toggle("Hide selected icons", isOn: Binding(
-                            get: { store.layoutManagementEnabled },
-                            set: { store.setLayoutManagementEnabled($0) }
+                        Toggle(store.usesAppHiding ? "Hide selected apps while OverflowBar runs" : "Hide selected icons", isOn: Binding(
+                            get: { store.pendingHidingEnabled },
+                            set: { store.setPendingHidingEnabled($0) }
                         ))
-                        .disabled(store.nativeOperationInProgress || (store.selectedIDs.isEmpty && !store.layoutManagementEnabled) || !permissions.accessibilityGranted && !store.layoutManagementEnabled)
+                        .disabled(store.nativeOperationInProgress ||
+                            (!store.pendingHidingEnabled && (store.pendingSelectionIDs.isEmpty || !permissions.accessibilityGranted)))
 
                         Label(visibilityDescription, systemImage: store.groupHidden ? "checkmark.circle" : "circle")
                             .font(.callout)
@@ -127,6 +143,23 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } label: {
                     Label("Second Row", systemImage: "rectangle.stack")
+                }
+
+                if store.usesAppHiding {
+                    GroupBox("Apps to Hide") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Each selection applies to all icons from that app.")
+                                .font(.callout).foregroundStyle(.secondary)
+                            HStack {
+                                Button("Open Menu Bar Settings", action: store.openSystemMenuBarSettings)
+                                if store.hasPendingRestoration {
+                                    Button("Restore Originals", action: store.revealOriginals)
+                                        .disabled(store.nativeOperationInProgress)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
 
                 if !permissions.accessibilityGranted {
@@ -138,8 +171,9 @@ struct SettingsView: View {
 
                 MenuBarIconSelectionList(
                     items: store.items,
-                    selectedIDs: Set(store.selectedIDs),
+                    selectedIDs: store.pendingSelectionIDs,
                     allowsSelection: !store.nativeOperationInProgress && permissions.accessibilityGranted,
+                    usesAppHiding: store.usesAppHiding,
                     onRefresh: { store.refresh() },
                     onSelectionChange: { store.setSelected($0, selected: $1) }
                 )
@@ -159,7 +193,7 @@ struct SettingsView: View {
                     Text(message).font(.callout).foregroundStyle(.secondary)
                 }
             }
-            .padding(24)
+            .padding([.horizontal, .bottom], 24)
             .frame(maxWidth: 660, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
@@ -188,7 +222,7 @@ struct SettingsView: View {
             Section("Accessibility") {
                 Text("Allows OverflowBar to hide selected icons and open their menus.")
                     .font(.callout).foregroundStyle(.secondary)
-                permissionRow("Accessibility", granted: permissions.accessibilityGranted, open: permissions.openAccessibilitySettings, request: permissions.requestAccessibility)
+                AccessibilityPermissionControls(permissions: permissions)
             }
             Section("Screen Recording") {
                 Text("Shows live menu bar icons in the second row. Without this access, OverflowBar uses available app icons.")
@@ -226,6 +260,7 @@ struct SettingsView: View {
     }
 
     private var visibilityDescription: String {
+        if store.usesAppHiding, store.groupHidden { return "OverflowBar is managing app visibility for this session." }
         if store.groupHidden { return "Selected icons are hidden. Open OverflowBar to use them." }
         if store.nativeOperationInProgress { return "Moving selected icons to the second row." }
         if store.layoutManagementEnabled && !permissions.accessibilityGranted { return "Enable Accessibility to hide selected icons." }
@@ -254,18 +289,60 @@ struct SettingsView: View {
     }
 }
 
+struct AccessibilityPermissionControls: View {
+    @ObservedObject var permissions: PermissionManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(status, systemImage: permissions.accessibilityGranted ? "checkmark.circle" : "circle")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !permissions.accessibilityGranted {
+                    Button("Enable", action: permissions.requestAccessibility)
+                    Button("Open System Settings", action: permissions.openAccessibilitySettings)
+                }
+            }
+            if permissions.accessibilityStatus == .waiting || permissions.accessibilityStatus == .unavailable {
+                Text("Turn on OverflowBar under \(paneName). If it’s already on, remove that entry, add this copy using the + button, then quit and reopen OverflowBar.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Show This Copy in Finder", action: permissions.revealCurrentApplication)
+            }
+        }
+    }
+
+    private var status: LocalizedStringKey {
+        switch permissions.accessibilityStatus {
+        case .idle: "Not enabled"
+        case .waiting: "Waiting for access…"
+        case .unavailable: "Access not confirmed"
+        case .enabled: "Enabled"
+        }
+    }
+
+    private var paneName: String {
+        if #available(macOS 27.3, *) { return "Accessibility" }
+        if #available(macOS 27.0, *) { return "Device Control and Data Access" }
+        return "Accessibility"
+    }
+}
+
 struct MenuBarIconSelectionList: View {
     let items: [MenuBarItem]
     let selectedIDs: Set<String>
     let allowsSelection: Bool
+    var usesAppHiding = false
     let onRefresh: () -> Void
     let onSelectionChange: (MenuBarItem, Bool) -> Void
     var selectableItems: [MenuBarItem] { items.filter { !$0.isProtectedSystemItem } }
+    private var listedItems: [MenuBarItem] { usesAppHiding ? items : selectableItems }
 
     var body: some View {
         GroupBox {
             VStack(spacing: 0) {
-                if selectableItems.isEmpty {
+                if listedItems.isEmpty {
                     ContentUnavailableView {
                         Label("No Available Menu Bar Icons", systemImage: "menubar.rectangle")
                     } description: {
@@ -275,7 +352,7 @@ struct MenuBarIconSelectionList: View {
                     }
                     .padding(.vertical, 12)
                 } else {
-                    ForEach(selectableItems) { item in
+                    ForEach(listedItems) { item in
                         HStack(spacing: 12) {
                             icon(for: item)
                             VStack(alignment: .leading, spacing: 2) {
@@ -286,16 +363,18 @@ struct MenuBarIconSelectionList: View {
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 12)
-                            Toggle("Hide", isOn: Binding(
-                                get: { selectedIDs.contains(item.id) },
-                                set: { onSelectionChange(item, $0) }
-                            ))
-                            .labelsHidden()
-                            .accessibilityLabel("Hide \(item.ownerName)")
-                            .disabled(!allowsSelection || item.isProtectedSystemItem || item.nativeRecord?.persistentID == nil)
+                            if !usesAppHiding || selectionID(for: item) != nil {
+                                Toggle(usesAppHiding ? "Select" : "Hide", isOn: Binding(
+                                    get: { selectionID(for: item).map(selectedIDs.contains) == true },
+                                    set: { onSelectionChange(item, $0) }
+                                ))
+                                .labelsHidden()
+                                .accessibilityLabel(usesAppHiding ? "Select \(item.ownerName) to hide" : "Hide \(item.ownerName)")
+                                .disabled(!allowsSelection || selectionID(for: item) == nil)
+                            }
                         }
                         .padding(.vertical, 7)
-                        if item.id != selectableItems.last?.id { Divider() }
+                        if item.id != listedItems.last?.id { Divider() }
                     }
                 }
             }
@@ -321,8 +400,15 @@ struct MenuBarIconSelectionList: View {
     }
 
     private func selectionNote(for item: MenuBarItem) -> String {
-        if item.isProtectedSystemItem { return "Managed by macOS" }
+        if item.isProtectedSystemItem { return usesAppHiding ? item.title + " · Managed by macOS" : "Managed by macOS" }
+        if usesAppHiding, selectionID(for: item) != nil { return item.title }
         if item.nativeRecord?.persistentID == nil { return "Unavailable" }
         return item.tooltip
+    }
+
+    private func selectionID(for item: MenuBarItem) -> String? {
+        guard let record = item.nativeRecord, !item.isProtectedSystemItem else { return nil }
+        if usesAppHiding { return MenuBarSwitchTarget(item: record, appName: item.ownerName)?.bundleIdentifier }
+        return record.persistentID
     }
 }

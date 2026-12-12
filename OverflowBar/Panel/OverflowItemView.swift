@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OverflowItemView: View {
     let item: MenuBarItem
+    var touchSized = false
     let action: () -> Void
     let rightAction: () -> Void
 
@@ -10,6 +11,10 @@ struct OverflowItemView: View {
     @State private var isHovering = false
 
     var body: some View {
+        touchInteraction(itemButton)
+    }
+
+    private var itemButton: some View {
         Button(action: action) {
             Group {
                 if let image = item.displayImage {
@@ -23,7 +28,8 @@ struct OverflowItemView: View {
             }
             .saturation(0)
             .frame(width: 26, height: 20)
-            .padding(3)
+            .frame(width: touchSized ? 44 : 32, height: touchSized ? 44 : 26)
+            .contentShape(Rectangle())
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(.primary.opacity(isHovering ? 0.085 : 0))
@@ -37,6 +43,28 @@ struct OverflowItemView: View {
         }
         .help(item.tooltip)
         .accessibilityLabel(item.tooltip)
+    }
+
+    @ViewBuilder private func touchInteraction<Content: View>(_ content: Content) -> some View {
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *), touchSized {
+            content.highPriorityGesture(
+                LongPressGesture(inputKinds: .directTouch)
+                    .exclusively(before: TapGesture(inputKinds: .directTouch))
+                    .onEnded { gesture in
+                        switch gesture {
+                        case .first(true): rightAction()
+                        case .second: action()
+                        default: break
+                        }
+                    }
+            )
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 

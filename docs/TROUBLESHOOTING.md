@@ -28,7 +28,7 @@ macOS can retain a grant for an older local app signature. Follow [After replaci
 
 ## OverflowBar does not hide icons on macOS 27 or later
 
-The v1.5 engine fails open on macOS 27 and later. It leaves icons in the menu bar and disables native management. This compatibility path is based on source review; macOS 27 runtime behavior was not tested. Review the [release validation report](RELEASE_CHECKS_V1.5.md) before relying on a compatibility claim.
+The v1.5 release leaves icons in the menu bar on macOS 27. In the [source preview](../RELEASE_NOTES_MACOS27.md), select apps in OverflowBar’s Menu Bar settings, turn on **Hide selected apps while OverflowBar runs**, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
 
 ## Frequently asked questions
 

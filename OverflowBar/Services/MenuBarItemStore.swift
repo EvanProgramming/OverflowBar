@@ -11,9 +11,21 @@ import Combine
     @Published private(set) var operationProgress: String?
     var nativeOperationInProgress: Bool { operationProgress != nil || activationTask != nil }
     @Published private(set) var selectedIDs: [String]
+    @Published private var pendingIconEdits: [(id: String, selected: Bool)] = []
+    @Published private var pendingHidingChange: Bool?
     private let preferences: PreferencesStore
     private let engine: MenuBarEngine
     private let supportsHiding: Bool
+    private let mac27: Mac27MenuBarEngine?
+    @Published private(set) var hiddenApplications: Set<String> = []
+    var usesAppHiding: Bool { mac27 != nil }
+    var hasPendingRestoration: Bool { mac27?.hasPendingRestoration == true }
+    var hidableApplications: [MenuBarSwitchTarget] {
+        Set(items.compactMap { item -> MenuBarSwitchTarget? in
+            guard !item.isProtectedSystemItem, let record = item.nativeRecord else { return nil }
+            return MenuBarSwitchTarget(item: record, appName: item.ownerName)
+        }).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
     private var records: [String: EngineItemRecord] = [:]
     private var dividerFrame: CGRect?
     private var refreshTask: Task<Void, Never>?
@@ -33,13 +45,24 @@ import Combine
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
     var onLayoutStateChanged: (() -> Void)?
-    init(preferences: PreferencesStore = PreferencesStore(), engine: MenuBarEngine? = nil, supportsHiding: Bool = MenuBarGroupGeometry.supportsHiding(osMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)) {
+    init(preferences: PreferencesStore = PreferencesStore(), engine: MenuBarEngine? = nil, supportsHiding: Bool? = nil) {
         self.preferences = preferences
-        self.supportsHiding = supportsHiding
-        self.engine = engine ?? NativeMenuBarEngine()
+        let legacyHiding = supportsHiding ?? MenuBarGroupGeometry.supportsHiding(osMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+        self.supportsHiding = legacyHiding
+        let testing = NSClassFromString("XCTestCase") != nil ||
+            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        if let suppliedMac27Engine = engine as? Mac27MenuBarEngine {
+            mac27 = suppliedMac27Engine
+        } else if #available(macOS 27.0, *), engine == nil, supportsHiding == nil, !testing {
+            mac27 = Mac27MenuBarEngine()
+        } else {
+            mac27 = nil
+        }
+        self.engine = engine ?? mac27 ?? NativeMenuBarEngine()
         selectedIDs = preferences.selectedNativeItems
-        layoutManagementEnabled = supportsHiding && preferences.layoutManagementEnabled
-        if !supportsHiding { preferences.layoutManagementEnabled = false }
+        hiddenApplications = Set(preferences.mac27HiddenApplications)
+        layoutManagementEnabled = legacyHiding && preferences.layoutManagementEnabled
+        if !legacyHiding && mac27 == nil && (!testing || supportsHiding != nil) { preferences.layoutManagementEnabled = false }
         self.engine.visibility = { [weak self] hidden in
             self?.groupHidden = hidden; self?.onLayoutStateChanged?()
         }
@@ -48,9 +71,42 @@ import Combine
         self.engine.recoveryRequired = { [weak self] in self?.automaticManagementSuspended = true }
     }
     var preferencesExplanationPending: Bool { false }
-    var canRetryHiding: Bool { layoutManagementEnabled && !selectedIDs.isEmpty && activationTask == nil && retryTask == nil }
-    var overflowItems: [MenuBarItem] { selectedIDs.compactMap { id in items.first { $0.id == id && $0.nativeRecord?.persistentID != nil } } }
+    private var appliedSelection: [String] { usesAppHiding ? hiddenApplications.sorted() : selectedIDs }
+    private var pendingSelection: [String] {
+        var selection = appliedSelection
+        for edit in pendingIconEdits {
+            if edit.selected {
+                if !selection.contains(edit.id) { selection.append(edit.id) }
+            } else {
+                selection.removeAll { $0 == edit.id }
+            }
+        }
+        return selection
+    }
+    var pendingSelectionIDs: Set<String> { Set(pendingSelection) }
+    var pendingHidingEnabled: Bool {
+        (pendingHidingChange ?? layoutManagementEnabled) && !pendingSelection.isEmpty
+    }
+    var hasPendingMenuBarChanges: Bool {
+        pendingSelection != appliedSelection || (pendingHidingChange ?? layoutManagementEnabled) != layoutManagementEnabled
+    }
+    var canApplyMenuBarChanges: Bool {
+        hasPendingMenuBarChanges && !nativeOperationInProgress && layoutTask == nil && retryTask == nil
+    }
+    var canRetryHiding: Bool {
+        guard layoutManagementEnabled, activationTask == nil, retryTask == nil else { return false }
+        return usesAppHiding ? !hiddenApplications.isEmpty && operationProgress == nil : !selectedIDs.isEmpty
+    }
+    var overflowItems: [MenuBarItem] {
+        let appItems = usesAppHiding ? items.filter {
+            !$0.isProtectedSystemItem && $0.bundleIdentifier.map(hiddenApplications.contains) == true
+        }.map(\.id) : []
+        return (selectedIDs + appItems.filter { !selectedIDs.contains($0) }).compactMap { id in
+            items.first { $0.id == id && ($0.nativeRecord?.persistentID != nil || appItems.contains(id)) }
+        }
+    }
     func startMonitoring() {
+        if hasPendingRestoration { beginAppLayout(hidden: false) }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didWakeNotification, NSWorkspace.activeSpaceDidChangeNotification] {
@@ -70,10 +126,15 @@ import Combine
         guard refreshTask == nil, layoutTask == nil, operationProgress == nil else { refreshRequested = true; return }
         refreshTask = Task { [weak self] in
             guard let self else { return }
+            defer {
+                self.refreshTask = nil
+                if self.refreshRequested { self.refreshRequested = false; self.refresh() }
+            }
             do {
                 let snapshot = try await self.engine.discover()
                 if self.discoveryFailed { self.layoutOperationMessage = nil; self.discoveryFailed = false }
                 self.update(snapshot)
+                if self.usesAppHiding { return }
                 let eligibleIDs = snapshot.compactMap { record -> String? in
                     guard let id = record.persistentID, !record.isOwnControl,
                           !MenuBarSystemItemClassifier.isProtected(record.title, owner: record.bundleIdentifier) else { return nil }
@@ -115,8 +176,6 @@ import Combine
                 self.previousSignature = signature
                 if self.layoutOperationMessage == nil { self.layoutOperationMessage = self.groupHidden ? "Selected icons are in the second row." : "Choose the icons to place in the second row." }
             } catch { self.discoveryFailed = true; self.layoutOperationMessage = error.localizedDescription }
-            self.refreshTask = nil
-            if self.refreshRequested { self.refreshRequested = false; self.refresh() }
         }
     }
     private func update(_ snapshot: [EngineItemRecord]) {
@@ -126,29 +185,82 @@ import Combine
         items = publicItems.map { record in
             let app = record.sourcePID.flatMap(NSRunningApplication.init(processIdentifier:))
             let ownerName = app?.localizedName ?? (record.persistentID == nil ? "Unknown item" : record.bundleIdentifier.map { String($0.split(separator: ".").last ?? "App").capitalized } ?? "macOS")
-            let item = MenuBarItem(id: record.id, title: record.title, ownerName: ownerName, bundleIdentifier: record.bundleIdentifier, frame: record.frame, axElement: nil, iconImage: old[record.id] ?? nil, applicationIcon: app?.icon, supportsPressAction: record.supportsPress, windowID: record.windowID, ownerPID: record.ownerPID, isProtectedSystemItem: MenuBarSystemItemClassifier.isProtected(record.title, owner: record.bundleIdentifier))
+            let isProtected = usesAppHiding
+                ? record.bundleIdentifier?.lowercased().hasPrefix("com.apple.") == true
+                : MenuBarSystemItemClassifier.isProtected(record.title, owner: record.bundleIdentifier)
+            let item = MenuBarItem(id: record.id, title: record.title, ownerName: ownerName, bundleIdentifier: record.bundleIdentifier, frame: record.frame, axElement: nil, iconImage: old[record.id] ?? nil, applicationIcon: app?.icon, supportsPressAction: record.supportsPress, windowID: record.captureWindowID, ownerPID: record.ownerPID, isProtectedSystemItem: isProtected)
             item.nativeRecord = record
             return item
         }.sorted { $0.frame.minX < $1.frame.minX }
     }
     func setSelected(_ item: MenuBarItem, selected: Bool) {
-        guard layoutTask == nil, operationProgress == nil, item.nativeRecord?.persistentID != nil, !item.isProtectedSystemItem else { return }
-        if selected { if !selectedIDs.contains(item.id) { selectedIDs.append(item.id) } }
-        else { selectedIDs.removeAll { $0 == item.id } }
-        preferences.selectedNativeItems = selectedIDs
-        if layoutManagementEnabled { applyLayout(automatic: false) }
+        guard !nativeOperationInProgress, !item.isProtectedSystemItem, let record = item.nativeRecord else { return }
+        let selectionID: String
+        if usesAppHiding {
+            guard let target = MenuBarSwitchTarget(item: record, appName: item.ownerName) else { return }
+            selectionID = target.bundleIdentifier
+        } else {
+            guard let id = record.persistentID else { return }
+            selectionID = id
+        }
+        pendingIconEdits.removeAll { $0.id == selectionID }
+        if appliedSelection.contains(selectionID) != selected {
+            pendingIconEdits.append((selectionID, selected))
+        }
     }
+
+    func setPendingHidingEnabled(_ enabled: Bool) {
+        guard !nativeOperationInProgress else { return }
+        pendingHidingChange = enabled == layoutManagementEnabled ? nil : enabled
+    }
+
+    func applyMenuBarChanges() {
+        guard canApplyMenuBarChanges else { return }
+        let selection = pendingSelection
+        let hide = pendingHidingEnabled
+        clearPendingMenuBarChanges()
+        commitSelection(selection, hideSelectedIcons: hide)
+    }
+
+    private func clearPendingMenuBarChanges() {
+        pendingIconEdits = []
+        pendingHidingChange = nil
+    }
+
     func configureSelection(_ ids: [String], hideSelectedIcons: Bool) {
-        guard layoutTask == nil, operationProgress == nil else { return }
+        guard layoutTask == nil, !nativeOperationInProgress else { return }
+        clearPendingMenuBarChanges()
+        var selection = ids
+        if usesAppHiding {
+            let supported = Set(hidableApplications.map(\.bundleIdentifier)).union(hiddenApplications)
+            selection = ids.filter(supported.contains)
+        }
+        commitSelection(selection, hideSelectedIcons: hideSelectedIcons)
+    }
+
+    private func commitSelection(_ ids: [String], hideSelectedIcons: Bool) {
+        let wasManagingLayout = layoutManagementEnabled || groupHidden
+        if usesAppHiding {
+            hiddenApplications = Set(ids)
+            preferences.mac27HiddenApplications = hiddenApplications.sorted()
+            if hideSelectedIcons || wasManagingLayout {
+                beginAppLayout(hidden: hideSelectedIcons && !hiddenApplications.isEmpty)
+            }
+            return
+        }
         selectedIDs = ids
         preferences.selectedNativeItems = ids
         layoutManagementEnabled = supportsHiding && hideSelectedIcons && !ids.isEmpty
         preferences.layoutManagementEnabled = layoutManagementEnabled
         automaticManagementSuspended = !layoutManagementEnabled
-        if layoutManagementEnabled || groupHidden { applyLayout(automatic: false) }
+        if layoutManagementEnabled || wasManagingLayout { applyLayout(automatic: false) }
         else { layoutOperationMessage = supportsHiding ? "Choose the icons to place in the second row." : "Hiding icons is unavailable on this macOS version." }
     }
     func setLayoutManagementEnabled(_ enabled: Bool) {
+        if usesAppHiding {
+            beginAppLayout(hidden: enabled && !hiddenApplications.isEmpty)
+            return
+        }
         if !supportsHiding {
             layoutManagementEnabled = false
             preferences.layoutManagementEnabled = false
@@ -162,6 +274,29 @@ import Combine
         preferences.layoutManagementEnabled = layoutManagementEnabled
         applyLayout(automatic: false)
     }
+    func openSystemMenuBarSettings() { mac27?.openSettings() }
+
+    private func beginAppLayout(hidden: Bool, automatic: Bool = false) {
+        guard let mac27, layoutTask == nil, activationTask == nil else { return }
+        layoutManagementEnabled = hidden
+        operationProgress = hidden ? "Updating app visibility" : "Restoring original icons"
+        mac27.selectedApplications = hiddenApplications
+        layoutTask = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                self.layoutTask = nil
+                self.operationProgress = nil
+                self.refresh()
+            }
+            do {
+                try await mac27.apply(selected: [], hidden: hidden, automatic: automatic)
+                self.layoutOperationMessage = hidden ? "Only apps with a verified switch are managed." : "Original menu bar visibility restored."
+            } catch {
+                self.layoutOperationMessage = error.localizedDescription
+            }
+        }
+    }
+
     private func applyLayout(automatic: Bool) {
         guard supportsHiding else { return }
         guard layoutTask == nil else { layoutOperationMessage = "A layout operation is already running. Cancel it before changing selection."; return }
@@ -181,6 +316,7 @@ import Combine
     }
     func retryHidingSelectedIcons() {
         guard canRetryHiding else { return }
+        if usesAppHiding { beginAppLayout(hidden: true); return }
         retryTask = Task { [weak self] in
             guard let self else { return }
             let currentLayout = self.layoutTask
@@ -197,20 +333,37 @@ import Combine
     func cancelOperation() {
         automaticManagementSuspended = true
         activationTask?.cancel(); layoutTask?.cancel(); captureTask?.cancel(); engine.cancel()
-        layoutOperationMessage = "Canceled. Menu bar icons are visible."
+        layoutOperationMessage = usesAppHiding ? "Canceled. Use Restore Originals to restore any changes." : "Canceled. Menu bar icons are visible."
     }
     func restoreAllAndDisable() {
+        clearPendingMenuBarChanges()
+        if usesAppHiding {
+            hiddenApplications = []
+            preferences.mac27HiddenApplications = []
+            selectedIDs = []
+            preferences.selectedNativeItems = []
+            beginAppLayout(hidden: false)
+            return
+        }
         cancelOperation(); onControlsRecoveryRequested?(); preferences.resetLayoutState(); preferences.selectedNativeItems = []; selectedIDs = []
         setLayoutManagementEnabled(false)
     }
     func prepareForTermination(completion: @escaping () -> Void) {
         activationTask?.cancel(); layoutTask?.cancel(); refreshTask?.cancel(); engine.cancel(); cancelPendingCapture()
-        completion()
+        if let mac27 {
+            Task {
+                await mac27.restoreForQuit()
+                completion()
+            }
+        } else {
+            completion()
+        }
     }
     func cancelPendingCapture() {
         captureGeneration += 1; captureTask?.cancel(); captureTask = nil; captureCallbacks.cancel()
     }
     func refreshImages(completion: (() -> Void)? = nil) {
+        if usesAppHiding { completion?(); return }
         captureCallbacks.append(completion)
         guard captureTask == nil else { return }
         let selected = overflowItems.compactMap(\.nativeRecord)
@@ -240,8 +393,8 @@ import Combine
             defer { self.activationTask = nil }
             let result = await self.engine.activate(item.id, button: mouseButton)
             if result != .activated { self.automaticManagementSuspended = true }
-            if let message = result.layoutMessage(groupHidden: self.groupHidden) { self.layoutOperationMessage = message }
-            if result == .unobserved { self.lastActivationError = "OverflowBar couldn't confirm that this icon opened. It's still available in the menu bar; open it there." }
+            if !self.usesAppHiding, let message = result.layoutMessage(groupHidden: self.groupHidden) { self.layoutOperationMessage = message }
+            if !self.usesAppHiding, result == .unobserved { self.lastActivationError = "OverflowBar couldn't confirm that this icon opened. It's still available in the menu bar; open it there." }
             if result == .awaitingManualInterface { self.lastActivationError = "Open this icon from the menu bar. OverflowBar will put it back after its menu closes." }
             completion?(result)
         }

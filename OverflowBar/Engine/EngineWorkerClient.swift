@@ -27,7 +27,8 @@ final class WorkerReplyGate<Value>: @unchecked Sendable {
         connection.resume(); if capture { self.captureConnection = connection } else { self.connection = connection }; return connection
     }
     func cancel() { connection?.invalidate(); connection = nil; captureConnection?.invalidate(); captureConnection = nil }
-    private func request(capture: Bool = false, _ operation: @escaping (EngineWorkerProtocol, @escaping (Data?, String?) -> Void) -> Void) async -> (Data?, String?) {
+    private func request(capture: Bool = false, timeoutSeconds: Double = 3,
+                         _ operation: @escaping (EngineWorkerProtocol, @escaping (Data?, String?) -> Void) -> Void) async -> (Data?, String?) {
         do {
             let connection = try connected(capture: capture)
             return await withCheckedContinuation { continuation in
@@ -35,7 +36,7 @@ final class WorkerReplyGate<Value>: @unchecked Sendable {
                 let timeout = DispatchWorkItem {
                     if gate.complete((nil, "Native helper timed out")) { connection.invalidate() }
                 }
-                DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: timeout)
+                DispatchQueue.global().asyncAfter(deadline: .now() + timeoutSeconds, execute: timeout)
                 guard let proxy = connection.remoteObjectProxyWithErrorHandler({ error in timeout.cancel(); gate.complete((nil, error.localizedDescription)) }) as? EngineWorkerProtocol else {
                     timeout.cancel(); gate.complete((nil, "Native helper unavailable")); return
                 }
@@ -81,13 +82,39 @@ final class WorkerReplyGate<Value>: @unchecked Sendable {
         guard error == nil, let value = result?.first else { return nil }
         return value == 1
     }
+
+    func activateMac27Item(_ item: EngineItemRecord, contextMenu: Bool) async -> Bool? {
+        guard let data = try? JSONEncoder().encode(item) else { return nil }
+        let (result, error) = await request { proxy, reply in
+            proxy.activateMac27Item(data, contextMenu: contextMenu) { success, error in
+                reply(Data([success ? 1 : 0]), error)
+            }
+        }
+        guard error == nil, let value = result?.first else { return nil }
+        return value == 1
+    }
+
+    func menuBarSwitch(_ switchRequest: MenuBarSwitchRequest) async throws -> MenuBarSwitchState {
+        let data = try JSONEncoder().encode(switchRequest)
+        let (value, _) = await request(timeoutSeconds: 5) { $0.menuBarSwitch(data, reply: $1) }
+        guard let value, let state = try? JSONDecoder().decode(MenuBarSwitchState.self, from: value)
+        else { throw EngineError.settingsSwitchUnavailable }
+        return state
+    }
+
+    func closeMenuBarControls(windowOwner: Int32) async {
+        _ = await request { proxy, reply in
+            proxy.closeMenuBarControls(windowOwner: windowOwner) { reply(nil, nil) }
+        }
+    }
 }
 
 enum EngineError: Error, LocalizedError {
-    case helper(String), unsupportedOS, unresolved, controlsUnavailable, permission, busy, moveFailed, deadline
+    case helper(String), settingsSwitchUnavailable, unsupportedOS, unresolved, controlsUnavailable, permission, busy, moveFailed, deadline
     var errorDescription: String? {
         switch self {
         case .helper(_): return "OverflowBar couldn't complete this menu bar task. Quit and reopen the app, then try again."
+        case .settingsSwitchUnavailable: return "The app’s Menu Bar switch couldn’t be verified. Open System Settings to Menu Bar and retry."
         case .unsupportedOS: return "Hiding icons isn't available on this version of macOS. Your icons remain visible."
         case .unresolved: return "OverflowBar couldn't identify this icon safely, so it was left visible."
         case .controlsUnavailable: return "OverflowBar couldn't find its menu bar controls. Quit and reopen the app, then try again."

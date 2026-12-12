@@ -6,7 +6,7 @@
 |---|---|---|
 | macOS 15 | Universal binary; deployment target 15.0 | No physical macOS 15 machine was available for v1.5.1 acceptance. |
 | macOS 26 | Universal binary; deployment target 15.0 | The release audit ran on macOS 26.4. A subset of native-fixture workflows passed; this does not establish the full GUI matrix. |
-| macOS 27 and later | Universal binary; deployment target 15.0 | Source has a fail-open path that leaves icons accessible. macOS 27 runtime behavior was not tested. |
+| macOS 27 | Universal binary; deployment target 15.0 | The v1.5.1 release leaves native icons accessible. The [source preview](../RELEASE_NOTES_MACOS27.md) supports session-only hiding with per-app switches. |
 
 The v1.5.1 release contains both Apple silicon (arm64) and Intel (x86_64) slices. Intel hardware was not available for physical testing.
 

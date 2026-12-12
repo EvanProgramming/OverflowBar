@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 final class StatusBarController: NSObject {
     private var statusItem: NSStatusItem
-    private var dividerItem: NSStatusItem
+    private var dividerItem: NSStatusItem?
     private let store: MenuBarItemStore
     private let panelController: OverflowPanelController
     private let showSettings: () -> Void
@@ -16,28 +16,32 @@ final class StatusBarController: NSObject {
         self.store = store
         self.showSettings = showSettings
         // Build SwiftUI first so status-host configuration remains contiguous.
-        panelController = OverflowPanelController(store: store)
-        let defaults = UserDefaults.standard
-        let controlKey = "NSStatusItem Preferred Position OverflowBarControlItem"
-        let dividerKey = "NSStatusItem Preferred Position OverflowBarHiddenSection"
-        let control = defaults.object(forKey: controlKey) as? Double
-        let divider = defaults.object(forKey: dividerKey) as? Double
-        if control == nil || divider == nil || !control!.isFinite || !divider!.isFinite || control! < 0 || divider! <= control! || divider! > 4000 {
-            defaults.set(0.0, forKey: controlKey)
-            defaults.set(1.0, forKey: dividerKey)
-        }
-        for name in ["OverflowBarControlItem", "OverflowBarHiddenSection"] {
-            defaults.set(true, forKey: "NSStatusItem Visible \(name)")
-            defaults.set(true, forKey: "NSStatusItem VisibleCC \(name)")
+        panelController = OverflowPanelController(store: store, showSettings: showSettings)
+        if !store.usesAppHiding {
+            let defaults = UserDefaults.standard
+            let controlKey = "NSStatusItem Preferred Position OverflowBarControlItem"
+            let dividerKey = "NSStatusItem Preferred Position OverflowBarHiddenSection"
+            let control = defaults.object(forKey: controlKey) as? Double
+            let divider = defaults.object(forKey: dividerKey) as? Double
+            if control == nil || divider == nil || !control!.isFinite || !divider!.isFinite || control! < 0 || divider! <= control! || divider! > 4000 {
+                defaults.set(0.0, forKey: controlKey)
+                defaults.set(1.0, forKey: dividerKey)
+            }
+            for name in ["OverflowBarControlItem", "OverflowBarHiddenSection"] {
+                defaults.set(true, forKey: "NSStatusItem Visible \(name)")
+                defaults.set(true, forKey: "NSStatusItem VisibleCC \(name)")
+            }
         }
         statusItem = NSStatusBar.system.statusItem(withLength: max(NSStatusBar.system.thickness, 18))
         statusItem.autosaveName = "OverflowBarControlItem"
         statusItem.button?.image = Self.symbol("chevron.down", label: "Show OverflowBar")
         statusItem.button?.setAccessibilityIdentifier("OverflowBarControlItem")
-        dividerItem = NSStatusBar.system.statusItem(withLength: MenuBarGroupGeometry.compactDividerLength)
-        dividerItem.autosaveName = "OverflowBarHiddenSection"
-        dividerItem.button?.image = Self.symbol("line.3.vertical", label: "Hide or reveal the grouped icons")
-        dividerItem.button?.setAccessibilityIdentifier("OverflowBarHiddenSection")
+        if !store.usesAppHiding {
+            let divider = NSStatusBar.system.statusItem(withLength: MenuBarGroupGeometry.compactDividerLength)
+            divider.autosaveName = "OverflowBarHiddenSection"
+            divider.button?.image = Self.symbol("line.3.vertical", label: "Hide or reveal the grouped icons")
+            dividerItem = divider
+        }
         super.init()
 
         configureControlActions()
@@ -59,7 +63,7 @@ final class StatusBarController: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self else { return }
             self.updateDivider()
-            if !self.controlWindowsExist { self.recoverControls() }
+            if !self.store.usesAppHiding && !self.controlWindowsExist { self.recoverControls() }
             self.publishStatusItemWindowIDs()
             if ProcessInfo.processInfo.arguments.contains("--show-panel"), let button = self.statusItem.button {
                 self.panelController.show(relativeTo: button)
@@ -71,17 +75,29 @@ final class StatusBarController: NSObject {
     }
 
     private func configureControlActions() {
-        statusItem.isVisible = true; dividerItem.isVisible = true
+        statusItem.isVisible = true
+        statusItem.button?.setAccessibilityLabel("Show OverflowBar")
+        statusItem.button?.setAccessibilityIdentifier("OverflowBarControlItem")
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *), store.usesAppHiding {
+            statusItem.expandedInterfaceDelegate = self
+            let contextClick = NSClickGestureRecognizer(target: self, action: #selector(openSettingsFromControl))
+            contextClick.buttonMask = 2
+            contextClick.allowedTouchTypes = []
+            statusItem.button?.addGestureRecognizer(contextClick)
+            panelController.onDismissRequested = { [weak self] in self?.statusItem.expandedInterfaceSession?.cancel() }
+            return
+        }
+        #endif
+        dividerItem?.isVisible = true
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePanel)
         statusItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        statusItem.button?.setAccessibilityLabel("Show OverflowBar")
-        statusItem.button?.setAccessibilityIdentifier("OverflowBarControlItem")
-        dividerItem.button?.target = self
-        dividerItem.button?.action = #selector(toggleGroup)
-        dividerItem.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        dividerItem.button?.setAccessibilityLabel("Hide or reveal grouped menu bar icons")
-        dividerItem.button?.setAccessibilityIdentifier("OverflowBarHiddenSection")
+        dividerItem?.button?.target = self
+        dividerItem?.button?.action = #selector(toggleGroup)
+        dividerItem?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        dividerItem?.button?.setAccessibilityLabel("Hide or reveal grouped menu bar icons")
+        dividerItem?.button?.setAccessibilityIdentifier("OverflowBarHiddenSection")
 
     }
 
@@ -98,7 +114,7 @@ final class StatusBarController: NSObject {
     private func recoverControls() {
         // A missing host has no sane realized placement to preserve. Dispose it before clearing its autosave slot.
         NSStatusBar.system.removeStatusItem(statusItem)
-        NSStatusBar.system.removeStatusItem(dividerItem)
+        if let dividerItem { NSStatusBar.system.removeStatusItem(dividerItem) }
         for name in ["OverflowBarControlItem", "OverflowBarHiddenSection"] {
             UserDefaults.standard.removeObject(forKey: "NSStatusItem Preferred Position \(name)")
             UserDefaults.standard.set(true, forKey: "NSStatusItem Visible \(name)")
@@ -110,17 +126,24 @@ final class StatusBarController: NSObject {
         statusItem.button?.setAccessibilityIdentifier("OverflowBarControlItem")
         statusItem.length = max(NSStatusBar.system.thickness, 18)
         dividerItem = NSStatusBar.system.statusItem(withLength: 1)
-        dividerItem.autosaveName = "OverflowBarHiddenSection"
-        dividerItem.button?.image = Self.symbol("line.3.vertical", label: "Hide or reveal the grouped icons")
-        dividerItem.button?.setAccessibilityIdentifier("OverflowBarHiddenSection")
-        dividerItem.length = MenuBarGroupGeometry.compactDividerLength
+        dividerItem?.autosaveName = "OverflowBarHiddenSection"
+        dividerItem?.button?.image = Self.symbol("line.3.vertical", label: "Hide or reveal the grouped icons")
+        dividerItem?.button?.setAccessibilityIdentifier("OverflowBarHiddenSection")
+        dividerItem?.length = MenuBarGroupGeometry.compactDividerLength
         configureControlActions()
         compactDividerFrame = nil
         store.cancelOperation()
         publishStatusItemWindowIDs()
     }
 
-    func prepareForTermination() { hoverTimer?.invalidate(); hoverTimer = nil; store.prepareForTermination {}; dividerItem.length = 20 }
+    func prepareForTermination(completion: @escaping () -> Void) {
+        hoverTimer?.invalidate()
+        hoverTimer = nil
+        dividerItem?.length = MenuBarGroupGeometry.compactDividerLength
+        store.prepareForTermination(completion: completion)
+    }
+
+    @objc private func openSettingsFromControl() { showSettings() }
 
     func showPanel() { if let button = statusItem.button { panelController.show(relativeTo: button) } }
 
@@ -135,11 +158,12 @@ final class StatusBarController: NSObject {
     @objc private func toggleGroup() { store.setLayoutManagementEnabled(!store.groupHidden) }
 
     private func updateDivider() {
+        guard !store.usesAppHiding else { return }
         let osMajorVersion = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
         if !MenuBarGroupGeometry.supportsHiding(osMajorVersion: osMajorVersion) {
             store.setLayoutManagementEnabled(false)
         }
-        dividerItem.length = store.groupHidden ? 10_000 : MenuBarGroupGeometry.compactDividerLength
+        dividerItem?.length = store.groupHidden ? 10_000 : MenuBarGroupGeometry.compactDividerLength
         if !store.groupHidden {
             compactDividerFrame = store.nativeControlFrame("OverflowBarHiddenSection")
             store.updateDividerFrame(compactDividerFrame)
@@ -173,6 +197,26 @@ final class StatusBarController: NSObject {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
     }
 }
+
+#if compiler(>=6.4)
+@available(macOS 27.0, *)
+extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
+    func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+        if NSEvent.modifierFlags.contains(.option) {
+            store.revealOriginals()
+            session.cancel()
+        } else if let button = statusItem.button {
+            panelController.show(relativeTo: button)
+        } else {
+            session.cancel()
+        }
+    }
+
+    func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
+        panelController.close(cancelSession: false)
+    }
+}
+#endif
 
 struct MenuBarHoverRevealState {
     private var pointerWasInMenuBar = false

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindowController: NSWindowController?
     private var onboardingWindowController: NSWindowController?
     private var updaterController: SPUStandardUpdaterController?
+    private var closing = false
     private var activationObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -107,8 +108,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showSettings(); return true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        statusBarController?.prepareForTermination()
-        return .terminateNow
+        guard let statusBarController else { return .terminateNow }
+        guard store.usesAppHiding else {
+            statusBarController.prepareForTermination {}
+            return .terminateNow
+        }
+        guard !closing else { return .terminateLater }
+        closing = true
+        let finish = WorkerReplyGate<Bool> { _ in sender.reply(toApplicationShouldTerminate: true) }
+        statusBarController.prepareForTermination { finish.complete(true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { finish.complete(true) }
+        return .terminateLater
     }
 
     deinit {

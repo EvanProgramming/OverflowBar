@@ -59,7 +59,7 @@ struct OnboardingView: View {
         self.store = store
         self.permissions = permissions
         self.onComplete = onComplete
-        _flow = State(initialValue: OnboardingFlowState(selectedIDs: store.selectedIDs))
+        _flow = State(initialValue: OnboardingFlowState(selectedIDs: store.usesAppHiding ? store.hiddenApplications.sorted() : store.selectedIDs))
     }
 
     var body: some View {
@@ -130,34 +130,34 @@ struct OnboardingView: View {
     }
 
     private var permissionSetup: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Permissions")
-                .font(.largeTitle.weight(.semibold))
-            Text("Accessibility lets OverflowBar hide selected icons and open their menus. Screen Recording adds live icon previews.")
-                .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Permissions")
+                    .font(.largeTitle.weight(.semibold))
+                Text("Accessibility lets OverflowBar hide selected icons and open their menus. Screen Recording adds live icon previews.")
+                    .foregroundStyle(.secondary)
 
-            permissionCard(
-                title: "Accessibility",
-                detail: "Required to hide selected icons and open them from the second row.",
-                enabled: permissions.accessibilityGranted,
-                enable: permissions.requestAccessibility,
-                openSettings: permissions.openAccessibilitySettings
-            )
-            permissionCard(
-                title: "Screen Recording",
-                detail: "Optional. Shows live icons instead of available app icons.",
-                enabled: permissions.screenRecordingGranted,
-                enable: permissions.requestScreenRecording,
-                openSettings: permissions.openScreenRecordingSettings
-            )
+                GroupBox("Accessibility") {
+                    AccessibilityPermissionControls(permissions: permissions)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                permissionCard(
+                    title: "Screen Recording",
+                    detail: "Optional. Shows live icons instead of available app icons.",
+                    enabled: permissions.screenRecordingGranted,
+                    enable: permissions.requestScreenRecording,
+                    openSettings: permissions.openScreenRecordingSettings
+                )
 
-            if !permissions.accessibilityGranted {
-                Label("You can set up OverflowBar later without changing your current icons.", systemImage: "info.circle")
-                    .font(.callout).foregroundStyle(.secondary)
+                if !permissions.accessibilityGranted {
+                    Label("You can set up OverflowBar later without changing your current icons.", systemImage: "info.circle")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
+            .frame(maxWidth: 470, alignment: .leading)
+            .padding(32)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 470, alignment: .leading)
-        .padding(32)
     }
 
     private var iconSetup: some View {
@@ -165,7 +165,9 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Choose Icons")
                     .font(.largeTitle.weight(.semibold))
-                Text("Select the icons you want in the second row. Your changes are saved when you finish setup.")
+                Text(store.usesAppHiding
+                    ? "Select the icons you want in the second row. Selecting an icon moves all of that app’s icons."
+                    : "Select the icons you want in the second row. Your changes are saved when you finish setup.")
                     .foregroundStyle(.secondary)
                 if !permissions.accessibilityGranted, !flow.selectedIDs.isEmpty {
                     Label("Enable Accessibility to apply this selection. Choose Set Up Later to keep your current setup unchanged.", systemImage: "hand.raised")
@@ -175,8 +177,12 @@ struct OnboardingView: View {
                     items: store.items,
                     selectedIDs: Set(flow.selectedIDs),
                     allowsSelection: !store.nativeOperationInProgress,
+                    usesAppHiding: store.usesAppHiding,
                     onRefresh: { store.refresh() },
-                    onSelectionChange: { flow.setSelected($0.id, selected: $1) }
+                    onSelectionChange: { item, selected in
+                        guard let id = store.usesAppHiding ? item.bundleIdentifier : item.id else { return }
+                        flow.setSelected(id, selected: selected)
+                    }
                 )
             }
             .padding(24)

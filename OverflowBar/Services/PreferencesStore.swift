@@ -66,6 +66,11 @@ final class PreferencesStore {
         }
     }
 
+    var mac27HiddenApplications: [String] {
+        get { defaults.stringArray(forKey: "mac27HiddenApplications") ?? [] }
+        set { defaults.set(newValue, forKey: "mac27HiddenApplications") }
+    }
+
     var selectedNativeItems: [String] {
         get { defaults.stringArray(forKey: "selectedNativeItemsV15") ?? [] }
         set { defaults.set(newValue, forKey: "selectedNativeItemsV15") }

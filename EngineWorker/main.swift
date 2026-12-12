@@ -1,11 +1,17 @@
+import ApplicationServices
 import Foundation
 import OSLog
 
-// Mutable discovery/capture state is confined to queue; XPC entrypoints enqueue work.
+// XPC entry points use serial queues for discovery, activation, and Settings.
 final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unchecked Sendable {
     private let discovery = ExtrasDiscovery()
+    private let mac27Discovery = Mac27Extras()
+    private let mac27Activation = Mac27MenuBarActivation()
+    private let menuBarSettings = MenuBarSettingsAccessibility()
     private let capturer = CaptureWorker()
     private let queue = DispatchQueue(label: "com.overflowbar.worker", qos: .userInitiated)
+    private let activationQueue = DispatchQueue(label: "com.overflowbar.worker.activation", qos: .userInitiated)
+    private let settingsQueue = DispatchQueue(label: "com.overflowbar.worker.settings", qos: .userInitiated)
     private let peerLock = NSLock()
     private var peers: [UUID: NSXPCConnection] = [:]
     private let discoveryReplyLock = NSLock()
@@ -21,10 +27,18 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
         connection.invalidationHandler = { [weak self] in
             guard let self else { return }
             self.peerLock.lock(); self.peers.removeValue(forKey: peer); let empty = self.peers.isEmpty; self.peerLock.unlock()
-            if empty { DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                self.peerLock.lock(); let stillEmpty = self.peers.isEmpty; self.peerLock.unlock()
-                if stillEmpty { exit(0) }
-            } }
+            if empty {
+                self.settingsQueue.asyncAfter(deadline: .now() + 1) {
+                    self.peerLock.lock()
+                    let stillEmpty = self.peers.isEmpty
+                    self.peerLock.unlock()
+                    guard stillEmpty else { return }
+                    self.menuBarSettings.close()
+                    self.peerLock.lock()
+                    if self.peers.isEmpty { exit(0) }
+                    self.peerLock.unlock()
+                }
+            }
         }
         connection.resume()
         return true
@@ -32,7 +46,7 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
     func resolve(_ request: Data, reply: @escaping (Data?, String?) -> Void) {
         queue.async {
             guard let target = try? JSONDecoder().decode(EngineItemRecord.self, from: request), let pid = target.sourcePID else { reply(nil, "Unresolved source"); return }
-            let snapshot = self.discovery.discover(onlyPID: pid)
+            let snapshot = self.inventory(onlyPID: pid)
             let matches = snapshot.filter { $0.windowID == target.windowID && $0.persistentID == target.persistentID && $0.sourcePID == pid }
             do { reply(try JSONEncoder().encode(matches), nil) }
             catch { reply(nil, error.localizedDescription) }
@@ -47,7 +61,7 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
         guard startScan else { return }
         queue.async { autoreleasepool {
             let data: Data?; let error: String?
-            do { data = try JSONEncoder().encode(self.discovery.discover()); error = nil }
+            do { data = try JSONEncoder().encode(self.inventory()); error = nil }
             catch let failure { data = nil; error = failure.localizedDescription }
             self.discoveryReplyLock.lock()
             let replies = self.discoveryReplies; self.discoveryReplies.removeAll()
@@ -76,6 +90,42 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
             reply(self.discovery.press(item), nil)
         }
     }
+    private func inventory(onlyPID: pid_t? = nil) -> [EngineItemRecord] {
+        if #available(macOS 27.0, *) { return mac27Discovery.items(onlyPID: onlyPID).map(\.record) }
+        return discovery.discover(onlyPID: onlyPID)
+    }
+
+    func activateMac27Item(_ request: Data, contextMenu: Bool, reply: @escaping (Bool, String?) -> Void) {
+        activationQueue.async {
+            guard #available(macOS 27.0, *),
+                  let item = try? JSONDecoder().decode(EngineItemRecord.self, from: request) else {
+                reply(false, "Unsupported status item action")
+                return
+            }
+            reply(self.mac27Activation.activate(item, contextMenu: contextMenu), nil)
+        }
+    }
+
+    func menuBarSwitch(_ request: Data, reply: @escaping (Data?, String?) -> Void) {
+        settingsQueue.async {
+            guard #available(macOS 27.0, *),
+                  let request = try? JSONDecoder().decode(MenuBarSwitchRequest.self, from: request),
+                  let state = self.menuBarSettings.perform(request),
+                  let data = try? JSONEncoder().encode(state) else {
+                reply(nil, "Switch unavailable")
+                return
+            }
+            reply(data, nil)
+        }
+    }
+
+    func closeMenuBarControls(windowOwner: Int32, reply: @escaping () -> Void) {
+        settingsQueue.async {
+            self.menuBarSettings.close(windowOwner: windowOwner)
+            reply()
+        }
+    }
+
     func shutdown(_ reply: @escaping () -> Void) { reply(); DispatchQueue.main.async { exit(0) } }
 }
 
