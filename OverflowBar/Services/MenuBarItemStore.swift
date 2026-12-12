@@ -99,11 +99,14 @@ import Combine
         return usesAppHiding ? !hiddenApplications.isEmpty && operationProgress == nil : !selectedIDs.isEmpty
     }
     var overflowItems: [MenuBarItem] {
-        let appItems = usesAppHiding ? items.filter {
-            !$0.isProtectedSystemItem && $0.bundleIdentifier.map(hiddenApplications.contains) == true
-        }.map(\.id) : []
-        return (selectedIDs + appItems.filter { !selectedIDs.contains($0) }).compactMap { id in
-            items.first { $0.id == id && ($0.nativeRecord?.persistentID != nil || appItems.contains(id)) }
+        if usesAppHiding {
+            return items.filter { item in
+                guard let application = item.layoutSelectionID(usesAppHiding: true) else { return false }
+                return hiddenApplications.contains(application)
+            }
+        }
+        return selectedIDs.compactMap { id in
+            items.first { $0.nativeRecord?.persistentID == id }
         }
     }
     func startMonitoring() {
@@ -134,7 +137,7 @@ import Combine
             do {
                 let snapshot = try await self.engine.discover()
                 if self.discoveryFailed { self.layoutOperationMessage = nil; self.discoveryFailed = false }
-                self.update(snapshot)
+                self.updateInventory(snapshot)
                 if self.usesAppHiding { return }
                 let eligibleIDs = snapshot.compactMap { record -> String? in
                     guard let id = record.persistentID, !record.isOwnControl,
@@ -179,7 +182,7 @@ import Combine
             } catch { self.discoveryFailed = true; self.layoutOperationMessage = error.localizedDescription }
         }
     }
-    private func update(_ snapshot: [EngineItemRecord]) {
+    func updateInventory(_ snapshot: [EngineItemRecord]) {
         let old = Dictionary(items.map { ($0.id, $0.iconImage) }, uniquingKeysWith: { first, _ in first })
         let publicItems = snapshot.filter { !$0.isOwnControl }
         records = Dictionary(snapshot.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -309,7 +312,7 @@ import Combine
             guard let self else { return }
             do {
                 try await self.engine.apply(selected: selection, hidden: hidden, automatic: automatic)
-                self.update(self.engine.records)
+                self.updateInventory(self.engine.records)
                 self.layoutOperationMessage = hidden ? "Selected icons are in the second row." : "Menu bar icons are visible."
             } catch { self.automaticManagementSuspended = true; self.layoutOperationMessage = error.localizedDescription }
             self.layoutTask = nil; self.operationProgress = nil

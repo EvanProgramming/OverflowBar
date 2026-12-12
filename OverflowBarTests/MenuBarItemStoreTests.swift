@@ -184,6 +184,36 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertFalse(store.canApplyMenuBarChanges)
     }
 
+    func testMac27ShelfUsesAppliedAppLocationsWithLegacyIconPreferences() throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let legacyID = "com.example.legacy|status"
+        let selectedBundle = "com.example.music"
+        let first = item("com.example.music|play", bundle: selectedBundle)
+        var second = item(nil, bundle: selectedBundle)
+        second.sessionItemID = "music-session"
+        second.frame.origin.x = 40
+        let protected = item("com.apple.controlcenter|clock", bundle: "com.apple.controlcenter")
+        let legacy = item(legacyID, bundle: "com.example.legacy")
+        let own = item("overflowbar|control", bundle: "com.overflowbar.mac26.v6")
+        preferences.selectedNativeItems = [legacyID, first.id]
+        preferences.mac27HiddenApplications = [selectedBundle, "com.apple.controlcenter", "com.overflowbar.mac26.v6"]
+        let store = MenuBarItemStore(preferences: preferences, engine: Mac27MenuBarEngine())
+        store.updateInventory([legacy, own, protected, second, first])
+
+        XCTAssertEqual(store.overflowItems.map(\.id), [first.id, second.id])
+        let music = try XCTUnwrap(store.items.first { $0.id == first.id })
+        store.setSelected(music, selected: false)
+        XCTAssertEqual(store.overflowItems.map(\.id), [first.id, second.id])
+        store.applyMenuBarChanges()
+        XCTAssertTrue(store.overflowItems.isEmpty)
+        XCTAssertEqual(preferences.selectedNativeItems, [legacyID, first.id])
+
+        let legacyStore = MenuBarItemStore(preferences: preferences, engine: StoreTestEngine(items: []), supportsHiding: true)
+        legacyStore.updateInventory([first, legacy])
+        XCTAssertEqual(legacyStore.overflowItems.map(\.id), [legacyID, first.id])
+    }
+
     func testDiscardRestoresAppliedChoicesAndHidingWithoutTouchingEngine() async throws {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }

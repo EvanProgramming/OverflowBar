@@ -14,7 +14,7 @@ On a Mac with a camera housing, a crowded menu bar can place OverflowBar’s con
 
 ## No icons appear in the list
 
-If the editor shows **Menu Bar Access Needed**, choose **Review Access** and enable Accessibility. Otherwise, open an app with a menu bar icon, then choose **Refresh Icons**. Expand **Other Icons** to see protected controls marked **Managed by macOS** and unidentified items marked **Unavailable**.
+If the editor shows **Menu Bar Access**, choose **Enable Accessibility…**. If you already requested access, choose **Open System Settings…** and turn on OverflowBar. Once access is granted, open an app with a menu bar icon and choose **Refresh Icons**. Expand **Other Icons** to see protected controls marked **Managed by macOS** and unidentified items marked **Unavailable**.
 
 ## Preview images are missing
 
