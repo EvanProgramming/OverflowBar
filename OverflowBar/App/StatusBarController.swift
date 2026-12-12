@@ -182,14 +182,17 @@ final class StatusBarController: NSObject {
     func showPanel() { if let button = statusItem.button { panelController.show(relativeTo: button) } }
 
     @objc private func togglePanel() {
-        if NSApp.currentEvent?.modifierFlags.contains(.option) == true { store.revealOriginals(); return }
-        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+        let event = NSApp.currentEvent
+        switch StatusItemClick(modifiers: event?.modifierFlags ?? [], secondaryButton: event?.type == .rightMouseUp) {
+        case .revealOriginals:
+            store.revealOriginals()
+        case .controlMenu:
             showControlMenu()
-            return
+        case .panel:
+            guard let button = statusItem.button else { return }
+            panelController.toggle(relativeTo: button)
+            if store.preferencesExplanationPending { store.showManualGroupingExplanation() }
         }
-        guard let button = statusItem.button else { return }
-        panelController.toggle(relativeTo: button)
-        if store.preferencesExplanationPending { store.showManualGroupingExplanation() }
     }
 
     @objc private func toggleGroup() { store.setLayoutManagementEnabled(!store.groupHidden) }
@@ -259,13 +262,16 @@ final class StatusBarController: NSObject {
 @available(macOS 27.0, *)
 extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
-        if NSEvent.modifierFlags.contains(.option) {
+        switch StatusItemClick(modifiers: NSEvent.modifierFlags) {
+        case .revealOriginals:
             store.revealOriginals()
             session.cancel()
-        } else if let button = statusItem.button {
-            panelController.show(relativeTo: button)
-        } else {
+        case .controlMenu:
             session.cancel()
+            showControlMenu()
+        case .panel:
+            guard let button = statusItem.button else { session.cancel(); return }
+            panelController.show(relativeTo: button)
         }
     }
 
@@ -274,6 +280,16 @@ extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
     }
 }
 #endif
+
+enum StatusItemClick {
+    case panel, controlMenu, revealOriginals
+
+    init(modifiers: NSEvent.ModifierFlags, secondaryButton: Bool = false) {
+        if modifiers.contains(.option) { self = .revealOriginals }
+        else if secondaryButton || modifiers.contains(.control) { self = .controlMenu }
+        else { self = .panel }
+    }
+}
 
 struct MenuBarHoverRevealState {
     private var pointerWasInMenuBar = false

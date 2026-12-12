@@ -128,6 +128,16 @@ final class OverflowPanelTests: XCTestCase {
     }
 }
 
+final class StatusItemClickTests: XCTestCase {
+    func testPrimaryAndModifiedStatusItemClicks() {
+        XCTAssertEqual(StatusItemClick(modifiers: []), .panel)
+        XCTAssertEqual(StatusItemClick(modifiers: .control), .controlMenu)
+        XCTAssertEqual(StatusItemClick(modifiers: [], secondaryButton: true), .controlMenu)
+        XCTAssertEqual(StatusItemClick(modifiers: .option), .revealOriginals)
+        XCTAssertEqual(StatusItemClick(modifiers: [.control, .option]), .revealOriginals)
+    }
+}
+
 final class MenuBarHoverRevealStateTests: XCTestCase {
     func testFirstMenuBarEntryRevealsOnlyOnceDuringRepeatedMovement() {
         var state = MenuBarHoverRevealState()

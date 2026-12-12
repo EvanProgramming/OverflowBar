@@ -111,7 +111,7 @@ struct LayoutEditorView: View {
             }
         } else if !store.usesAppHiding && !store.unavailablePreviewIDs.isDisjoint(with: store.pendingSelectionIDs) {
             HStack {
-                Text("Some items use app icons.").foregroundStyle(.primary.opacity(0.8))
+                Text("Some live previews couldn’t be refreshed.").foregroundStyle(.primary.opacity(0.8))
                 if !permissions.screenRecordingGranted {
                     Button("Enable Live Previews…", action: showSettings).buttonStyle(.link)
                 }
