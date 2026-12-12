@@ -1,10 +1,47 @@
 import SwiftUI
+import Carbon
+
+enum OverflowPanelControl: Hashable {
+    case item(String), layout, settings, close
+
+    static func ordered(itemIDs: [String], includesClose: Bool) -> [Self] {
+        itemIDs.map(Self.item) + [.layout, .settings] + (includesClose ? [.close] : [])
+    }
+}
 
 @MainActor
 final class OverflowPanelPresentationState: ObservableObject {
     @Published var isPresented = false
-    @Published var wantsKeyboardFocus = false
+    @Published var keyboardSelection: OverflowPanelControl?
     @Published var feedback: String?
+
+    // A plain SwiftUI button need not become first responder on macOS. Keep the
+    // shelf's own choice so arrow navigation also works with Keyboard Navigation off.
+    func handleKey(_ event: NSEvent, controls: [OverflowPanelControl], rightToLeft: Bool,
+                   activate: (OverflowPanelControl, CGMouseButton) -> Void) -> Bool {
+        guard event.type == .keyDown, let keyboardSelection, !controls.isEmpty,
+              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        let shifted = event.modifierFlags.contains(.shift)
+        let current = controls.firstIndex(of: keyboardSelection) ?? 0
+        switch Int(event.keyCode) {
+        case kVK_LeftArrow, kVK_RightArrow:
+            guard !shifted else { return false }
+            let forwards = (Int(event.keyCode) == kVK_RightArrow) != rightToLeft
+            self.keyboardSelection = controls[min(max(current + (forwards ? 1 : -1), 0), controls.count - 1)]
+        case kVK_Tab:
+            let next = current + (shifted ? -1 : 1)
+            self.keyboardSelection = controls[(next + controls.count) % controls.count]
+        case kVK_Return, kVK_ANSI_KeypadEnter, kVK_Space:
+            guard !shifted || Int(event.keyCode) != kVK_Space else { return false }
+            if shifted {
+                guard case .item = controls[current] else { return false }
+            }
+            if !event.isARepeat { activate(controls[current], shifted ? .right : .left) }
+        default:
+            return false
+        }
+        return true
+    }
 }
 
 struct OverflowPanelLayout: Equatable {
@@ -35,19 +72,14 @@ struct OverflowPanelView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.layoutDirection) private var direction
-    @FocusState private var focus: Control?
-
-    private enum Control: Hashable {
-        case item(String), layout, settings, close
-    }
+    @FocusState private var nativeFocus: OverflowPanelControl?
 
     private var items: [MenuBarItem] { store.overflowItems }
     private var layout: OverflowPanelLayout {
         .init(itemCount: items.count, touchSized: store.usesAppHiding, hasFeedback: presentation.feedback != nil)
     }
-    private var controls: [Control] {
-        items.map { .item($0.id) } + [.layout, .settings] + (store.usesAppHiding ? [.close] : [])
+    private var controls: [OverflowPanelControl] {
+        OverflowPanelControl.ordered(itemIDs: items.map(\.id), includesClose: store.usesAppHiding)
     }
 
     var body: some View {
@@ -58,20 +90,27 @@ struct OverflowPanelView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { onResize($0) }
                     .transition(reduceMotion ? .identity : .opacity)
-                    .onAppear { focusFirstIfNeeded() }
+                    .onAppear { nativeFocus = presentation.keyboardSelection }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onChange(of: presentation.wantsKeyboardFocus) { _, _ in focusFirstIfNeeded() }
-        .onChange(of: layout) { _, _ in
-            onResize(nil)
-            if let focus, !controls.contains(focus) { focusFirstIfNeeded() }
+        .onChange(of: presentation.keyboardSelection) { _, selected in nativeFocus = selected }
+        .onChange(of: controls) { _, controls in
+            if let selection = presentation.keyboardSelection, !controls.contains(selection) {
+                presentation.keyboardSelection = controls.first
+            }
         }
+        .onChange(of: layout) { _, _ in onResize(nil) }
     }
 
-    private func focusFirstIfNeeded() {
-        guard presentation.isPresented, presentation.wantsKeyboardFocus else { return }
-        focus = controls.first
+    @ViewBuilder private func focusRing(_ control: OverflowPanelControl) -> some View {
+        if presentation.keyboardSelection == control {
+            RoundedRectangle(cornerRadius: 7)
+                .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+                .padding(1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 15, style: .continuous) }
@@ -101,7 +140,9 @@ struct OverflowPanelView: View {
                             .frame(minHeight: layout.slot)
                     }
                     .buttonStyle(.borderless)
-                    .focused($focus, equals: .layout)
+                    .focused($nativeFocus, equals: .layout)
+                    .focusEffectDisabled()
+                    .overlay { focusRing(.layout) }
                     .accessibilityHint(store.usesAppHiding ? "Choose apps for your second row" : "Choose menu bar icons for your second row")
                     Spacer(minLength: 2)
                 } else {
@@ -134,19 +175,6 @@ struct OverflowPanelView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .onMoveCommand { moveFocus($0) }
-        .onKeyPress(keys: [.return], phases: .down) { press in
-            guard let focus, press.modifiers.subtracting(.shift).isEmpty else { return .ignored }
-            switch focus {
-            case .item(let id):
-                guard let item = items.first(where: { $0.id == id }) else { return .ignored }
-                onActivate(item, press.modifiers.contains(.shift) ? .right : .left)
-            case .layout: showLayout()
-            case .settings: showSettings()
-            case .close: onClose()
-            }
-            return .handled
-        }
     }
 
     private var iconRail: some View {
@@ -157,27 +185,22 @@ struct OverflowPanelView: View {
                         OverflowItemView(item: item, touchSized: store.usesAppHiding,
                                          action: { onActivate(item, .left) },
                                          rightAction: { onActivate(item, .right) })
-                            .focused($focus, equals: .item(item.id))
+                            .focused($nativeFocus, equals: .item(item.id))
+                            .focusEffectDisabled()
+                            .overlay { focusRing(.item(item.id)) }
                             .id(item.id)
                     }
                 }
                 .padding(.vertical, 3)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .onChange(of: focus) { _, control in
+            .onChange(of: presentation.keyboardSelection) { _, control in
                 if case let .item(id) = control { scroller.scrollTo(id) }
             }
         }
     }
 
-    private func moveFocus(_ movement: MoveCommandDirection) {
-        guard movement == .left || movement == .right else { return }
-        let advances = (movement == .right) == (direction == .leftToRight)
-        let next = (focus.flatMap { controls.firstIndex(of: $0) } ?? (advances ? -1 : controls.count)) + (advances ? 1 : -1)
-        if controls.indices.contains(next) { focus = controls[next] }
-    }
-
-    private func accessory(_ title: String, symbol: String, control: Control, action: @escaping () -> Void) -> some View {
+    private func accessory(_ title: String, symbol: String, control: OverflowPanelControl, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
@@ -185,7 +208,9 @@ struct OverflowPanelView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .focused($focus, equals: control)
+        .focused($nativeFocus, equals: control)
+        .focusEffectDisabled()
+        .overlay { focusRing(control) }
         .accessibilityLabel(title)
         .help(title)
     }

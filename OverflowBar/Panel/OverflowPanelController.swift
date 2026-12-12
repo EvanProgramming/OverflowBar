@@ -4,6 +4,13 @@ import SwiftUI
 @MainActor
 final class OverflowPanel: NSPanel {
     var onCancel: (() -> Void)?
+    var onShelfKey: ((NSEvent) -> Bool)?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, onShelfKey?(event) == true { return }
+        super.sendEvent(event)
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func cancelOperation(_ sender: Any?) { onCancel?() }
@@ -42,10 +49,26 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
         panel.delegate = self
+        let editLayout: () -> Void = { [weak self] in self?.close(); showLayout() }
+        let openSettings: () -> Void = { [weak self] in self?.close(); showSettings() }
+        panel.onShelfKey = { [weak self] event in
+            guard let self, self.closeWorkItem == nil else { return false }
+            let items = self.store.overflowItems
+            let controls = OverflowPanelControl.ordered(itemIDs: items.map(\.id), includesClose: self.store.usesAppHiding)
+            return self.presentation.handleKey(event, controls: controls,
+                                               rightToLeft: NSApp.userInterfaceLayoutDirection == .rightToLeft) { control, button in
+                switch control {
+                case .item(let id):
+                    if let item = items.first(where: { $0.id == id }) { self.activate(item, button: button) }
+                case .layout: editLayout()
+                case .settings: openSettings()
+                case .close: self.close()
+                }
+            }
+        }
         panel.contentView = NSHostingView(rootView: OverflowPanelView(
             store: store, presentation: presentation,
-            showLayout: { [weak self] in self?.close(); showLayout() },
-            showSettings: { [weak self] in self?.close(); showSettings() },
+            showLayout: editLayout, showSettings: openSettings,
             onClose: { [weak self] in self?.close() },
             onActivate: { [weak self] item, button in self?.activate(item, button: button) },
             onResize: { [weak self] height in
@@ -67,6 +90,10 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    private var firstControl: OverflowPanelControl {
+        store.overflowItems.first.map { .item($0.id) } ?? .layout
+    }
+
     func toggle(relativeTo button: NSStatusBarButton) { panel.isVisible ? close() : show(relativeTo: button) }
     func show(relativeTo button: NSStatusBarButton, takeKeyboardFocus: Bool = true) {
         let wasClosing = closeWorkItem != nil
@@ -75,14 +102,14 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         guard !panel.isVisible || wasClosing else {
             if takeKeyboardFocus {
                 panel.makeKey()
-                presentation.wantsKeyboardFocus = true
+                if presentation.keyboardSelection == nil { presentation.keyboardSelection = firstControl }
             }
             return
         }
         anchorButton = button
         measuredHeight = nil
         presentation.feedback = nil
-        presentation.wantsKeyboardFocus = takeKeyboardFocus
+        presentation.keyboardSelection = takeKeyboardFocus ? firstControl : nil
         guard positionPanel(relativeTo: button) else { return }
         presentation.isPresented = false
         panel.orderFrontRegardless()
