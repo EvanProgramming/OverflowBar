@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/assets/setup-example.png"><img src="docs/assets/setup-example.png" alt="Trying the two-row layout in the redesigned OverflowBar setup" width="620" /></a>
+  <a href="docs/assets/layout-preview.png"><img src="docs/assets/layout-preview.png" alt="The native Menu Bar Layout editor with a sample two-row configuration" width="620" /></a>
 </p>
 
 ## What is OverflowBar?
@@ -47,7 +47,7 @@ OverflowBar is a **native macOS menu bar manager** built with SwiftUI, AppKit, a
 
 ## See it in action
 
-These previews show the published v1.5 interface. The screenshot above shows setup in the redesigned source build.
+These previews show the published v1.5 interface. The screenshot above shows a sample layout in the redesigned source build.
 
 <p align="center">
   <img src="assets/overflowbar-demo.gif" alt="OverflowBar demo: opening the second row" width="800" />

@@ -4,23 +4,63 @@ import XCTest
 @testable import OverflowBar
 
 final class OverflowPanelTests: XCTestCase {
-    func testEmptyPanelHasRoomForChoosingIconsAndSettings() {
-        let empty = OverflowPanelLayout(itemCount: 0, touchSized: false, hasFeedback: false)
-        XCTAssertGreaterThanOrEqual(empty.width(available: 1280), 240)
-        XCTAssertGreaterThanOrEqual(empty.rowHeight, 44)
+    func testEmptyPanelFitsOneLabeledActionAndItsSettingsButton() {
+        let empty = OverflowPanelLayout(itemWidths: [], touchSized: false, hasFeedback: false)
+        let width = empty.width(available: 1280)
+        let titleWidth = (empty.emptyActionTitle as NSString).size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .body)]).width
+        XCTAssertGreaterThan(width, titleWidth + empty.slot + 32)
+        XCTAssertLessThan(width, 200)
+        XCTAssertFalse(empty.scrolls(at: width))
+        XCTAssertEqual(empty.rowHeight, 40)
     }
 
     func testCrowdedPanelStaysWithinItsDisplayAndKeyboardActionsHaveSpace() {
-        let crowded = OverflowPanelLayout(itemCount: 60, touchSized: true, hasFeedback: false)
+        let crowded = OverflowPanelLayout(itemWidths: Array(repeating: 44, count: 60), touchSized: true, hasFeedback: false)
         XCTAssertEqual(crowded.slot, 44)
         XCTAssertEqual(crowded.width(available: 320), 304)
         XCTAssertEqual(crowded.width(available: 1920), 720)
     }
 
     func testFailureExpandsSingleIconPanelForReadableFeedback() {
-        let normal = OverflowPanelLayout(itemCount: 1, touchSized: false, hasFeedback: false)
-        let warning = OverflowPanelLayout(itemCount: 1, touchSized: false, hasFeedback: true)
+        let normal = OverflowPanelLayout(itemWidths: [32], touchSized: false, hasFeedback: false)
+        let warning = OverflowPanelLayout(itemWidths: [32], touchSized: false, hasFeedback: true)
         XCTAssertGreaterThan(warning.width(available: 1280), normal.width(available: 1280))
+    }
+
+    @MainActor
+    func testWideCapturedStatusExtraKeepsItsShapeAndControlsShelfOverflow() {
+        let wide = OverflowItemView.artworkSize(imageSize: .init(width: 160, height: 32), captured: true)
+        XCTAssertEqual(wide.width, 84)
+        XCTAssertEqual(wide.width / wide.height, 5, accuracy: 0.0001)
+        let tiny = OverflowItemView.artworkSize(imageSize: .init(width: 14, height: 12), captured: true)
+        XCTAssertEqual(tiny, .init(width: 14, height: 12))
+        let appIcon = OverflowItemView.artworkSize(imageSize: .init(width: 512, height: 512), captured: false)
+        XCTAssertEqual(appIcon, .init(width: 18, height: 18))
+        let rail = OverflowPanelLayout(itemWidths: [wide.width + 8, 32], touchSized: false, hasFeedback: false)
+        XCTAssertFalse(rail.scrolls(at: rail.width(available: 1280)))
+        XCTAssertTrue(rail.scrolls(at: rail.width(available: 180)))
+    }
+
+    @MainActor
+    func testLiveCaptureChangesTheMeasuredLayoutForAnExistingItem() {
+        let item = MenuBarItem(id: "sample", title: "Sample", ownerName: "Sample", bundleIdentifier: nil,
+                               frame: .zero, axElement: nil, supportsPressAction: true)
+        let before = OverflowPanelLayout(items: [item], touchSized: false, hasFeedback: false)
+        item.iconImage = NSImage(size: .init(width: 100, height: 24))
+        let after = OverflowPanelLayout(items: [item], touchSized: false, hasFeedback: false)
+        XCTAssertNotEqual(before, after)
+        XCTAssertGreaterThan(after.width(available: 1280), before.width(available: 1280))
+    }
+
+    @MainActor
+    func testReturnDoesNotActivateAnotherAppIfTheFocusedExtraDisappears() {
+        let state = OverflowPanelPresentationState()
+        state.keyboardSelection = .item("gone")
+        let controls = OverflowPanelControl.ordered(itemIDs: ["other"], includesClose: false)
+        XCTAssertTrue(state.handleKey(key(kVK_Return), controls: controls, rightToLeft: false) { _, _ in
+            XCTFail("A vanished extra must never dispatch the click to a different app")
+        })
+        XCTAssertEqual(state.keyboardSelection, .layout)
     }
 
     @MainActor

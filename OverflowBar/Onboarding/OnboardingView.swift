@@ -69,79 +69,29 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    switch flow.step {
-                    case .welcome:
-                        heading("Your menu bar has a second row.", detail: "Move Music between the sample rows, then choose the menu bar items you want in your second row.")
-                        OnboardingMoveDemo()
-                    case .chooseIcons:
-                        heading(chooseTitle, detail: store.usesAppHiding
-                            ? "Choose the apps to keep in the second row. Each choice includes all of that app’s menu bar icons."
-                            : "Choose the menu bar icons to keep in the second row. You can change their placement any time.")
-                        if !permissions.accessibilityGranted && !hasSelectableItems {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Allow Accessibility to find menu bar items you can move.")
-                                    .font(.headline)
-                                AccessibilityPermissionControls(permissions: permissions)
-                            }
-                        } else {
-                            LayoutPreview(
-                                items: store.items,
-                                selectedIDs: Set(flow.selectedIDs),
-                                usesAppHiding: store.usesAppHiding,
-                                selectedOrder: flow.selectedIDs,
-                                onSelectionChange: store.nativeOperationInProgress ? nil : setSelection
-                            )
-                            LayoutSelectionPicker(
-                                items: store.items,
-                                selectedIDs: Set(flow.selectedIDs),
-                                usesAppHiding: store.usesAppHiding,
-                                allowsSelection: !store.nativeOperationInProgress,
-                                onRefresh: store.refresh,
-                                onSelectionChange: setSelection
-                            )
-                        }
-                        if !store.usesAppHiding {
-                            DisclosureGroup("Live Icon Previews", isExpanded: $showsPreviewPermissions) {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("Screen Recording lets OverflowBar show live menu bar icons. App icons are available without access.")
-                                        .foregroundStyle(.secondary)
-                                    PreviewPermissionControls(permissions: permissions)
-                                }
-                                .padding(.top, 8)
-                            }
-                        }
-                    case .accessibility:
-                        heading("Allow menu bar changes", detail: store.usesAppHiding
-                            ? "OverflowBar uses Accessibility to change which apps appear in your menu bar and open their menus from the second row."
-                            : "OverflowBar uses Accessibility to move the icons you chose and open their menus from the second row.")
-                        AccessibilityPermissionControls(permissions: permissions)
-                    }
+            Group {
+                switch flow.step {
+                case .welcome: welcome
+                case .chooseIcons: choices
+                case .accessibility: access
                 }
-                .frame(maxWidth: 600, alignment: .leading)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 28)
-                .frame(maxWidth: .infinity)
             }
-            .defaultScrollAnchor(flow.step == .welcome ? .center : .top, for: .alignment)
-            .id(flow.step)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            HStack(spacing: 10) {
-                if flow.step != .welcome { Button("Back") { flow.goBack() } }
-                Spacer()
+            HStack(spacing: 8) {
                 Button("Set Up Later") { onComplete(.setUpLater) }
                     .keyboardShortcut(.cancelAction)
-                primaryAction
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
+                Spacer()
+                if flow.step != .welcome {
+                    Button("Back") { flow.goBack() }
+                }
+                primaryAction.keyboardShortcut(.defaultAction)
             }
-            .controlSize(.large)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
         }
-        .background(OverflowBrand.paper)
-        .frame(minWidth: 530, minHeight: 450)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(minWidth: 500, minHeight: 340)
         .onAppear { permissions.refresh(); store.refresh() }
         .onChange(of: permissions.accessibilityGranted) { _, granted in
             if granted { store.refresh() }
@@ -150,6 +100,89 @@ struct OnboardingView: View {
             permissions.refresh()
             store.refresh()
         }
+    }
+
+    private var welcome: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(alignment: .center, spacing: 14) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 58, height: 58)
+                        .accessibilityHidden(true)
+                    heading("Set Up OverflowBar",
+                            detail: "Keep the icons you use less often in a second row. Click OverflowBar in your menu bar to open it.")
+                }
+                OnboardingMenuBarExample()
+            }
+            .frame(maxWidth: 418)
+            .padding(24)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            heading(chooseTitle, detail: store.usesAppHiding
+                    ? "Choose the apps for your second row. Each choice includes all of that app’s menu bar icons."
+                    : "Choose the menu bar icons to keep in your second row.")
+            if !permissions.accessibilityGranted && !hasSelectableItems {
+                ScrollView {
+                    permissionSection("Allow Accessibility so OverflowBar can identify menu bar items you can move.")
+                        .padding(.vertical, 4)
+                }
+            } else {
+                LayoutSelectionPicker(
+                    items: store.items,
+                    selectedIDs: Set(flow.selectedIDs),
+                    usesAppHiding: store.usesAppHiding,
+                    allowsSelection: !store.nativeOperationInProgress,
+                    onRefresh: store.refresh,
+                    onSelectionChange: setSelection
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            if !store.usesAppHiding {
+                DisclosureGroup("Live Icon Previews", isExpanded: $showsPreviewPermissions) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Optional Screen Recording access shows the current menu bar icons in place of app icons.")
+                            .font(.callout)
+                            .foregroundStyle(.primary.opacity(0.8))
+                        PreviewPermissionControls(permissions: permissions)
+                    }
+                    .padding(.top, 5)
+                }
+            }
+        }
+        .padding(20)
+    }
+
+    private var access: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Allow Menu Bar Changes")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                permissionSection(store.usesAppHiding
+                               ? "Accessibility lets OverflowBar change which apps appear in the menu bar and open their menus from the second row."
+                               : "Accessibility lets OverflowBar move the icons you chose and open their menus from the second row.")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+        }
+    }
+
+    private func permissionSection(_ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Accessibility", systemImage: "accessibility")
+                .font(.headline)
+            Text(detail)
+                .fixedSize(horizontal: false, vertical: true)
+            AccessibilityPermissionControls(permissions: permissions)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func setSelection(_ item: MenuBarItem, _ selected: Bool) {
@@ -173,90 +206,54 @@ struct OnboardingView: View {
     }
 
     private func heading(_ title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(OverflowBrand.ink)
+                .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
             Text(detail)
-                .font(.body)
-                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-private struct OnboardingMoveDemo: View {
-    @State private var inOverflow = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Namespace private var motion
-    private let sampleDragID = "com.overflowbar.onboarding.sample-music"
+private struct OnboardingMenuBarExample: View {
+    @State private var secondRow = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(spacing: 8) {
-                lane("Menu Bar", inOverflow: false)
-                lane("Second Row", inOverflow: true)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 10) {
+                    Text("Finder").fontWeight(.semibold)
+                    Text("File")
+                    Text("Edit")
+                    Spacer(minLength: 8)
+                    if !secondRow { Image(systemName: "music.note") }
+                    Image(systemName: "wifi")
+                    Image(systemName: "battery.75percent")
+                    Image(nsImage: StatusBarController.controlMark(open: secondRow))
+                }
+                .font(.body)
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(Color(nsColor: .controlBackgroundColor))
+                .overlay(alignment: .bottom) { Divider() }
+                HStack(spacing: 7) {
+                    Image(systemName: "music.note")
+                    Divider().frame(height: 12)
+                    Image(systemName: "gearshape")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.caption)
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .background(.background, in: RoundedRectangle(cornerRadius: 5))
+                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.separator) }
+                .opacity(secondRow ? 1 : 0)
+                .padding(.trailing, 6)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Example layout")
-            .accessibilityValue(inOverflow ? "Music is in the second row" : "Music is in the menu bar")
-
-            Button {
-                moveMusic(toOverflow: !inOverflow)
-            } label: {
-                Label(
-                    inOverflow ? "Return Music to Menu Bar" : "Move Music to Second Row",
-                    systemImage: inOverflow ? "arrow.up" : "arrow.down"
-                )
-            }
-            .controlSize(.large)
-        }
-    }
-
-    private func moveMusic(toOverflow destination: Bool) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-            inOverflow = destination
-        }
-    }
-
-    private func lane(_ title: String, inOverflow isOverflowLane: Bool) -> some View {
-        HStack(spacing: 12) {
-            Text(title).font(.headline)
-            Spacer(minLength: 10)
-            if inOverflow == isOverflowLane {
-                Image(systemName: "music.note")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(OverflowBrand.paper)
-                    .frame(width: 36, height: 32)
-                    .background(OverflowBrand.cobalt, in: RoundedRectangle(cornerRadius: 9))
-                    .matchedGeometryEffect(id: "sampleMusic", in: motion)
-                    .draggable(sampleDragID)
-                    .help("Drag Music to the other row")
-            }
-            if !isOverflowLane {
-                Image(systemName: "wifi")
-                Image(systemName: "battery.75percent")
-            }
-        }
-        .font(.title3)
-        .foregroundStyle(OverflowBrand.ink)
-        .padding(.horizontal, 16)
-        .frame(height: 52)
-        .background(
-            isOverflowLane ? OverflowBrand.cobalt.opacity(0.065) : Color(nsColor: .controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 13)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 13)
-                .strokeBorder(OverflowBrand.ink.opacity(contrast == .increased ? 0.55 : 0.16), lineWidth: 1)
-                .allowsHitTesting(false)
-        }
-        .dropDestination(for: String.self) { items, _ in
-            guard items.contains(sampleDragID), isOverflowLane != inOverflow else { return false }
-            moveMusic(toOverflow: isOverflowLane)
-            return true
+            .accessibilityHidden(true)
+            Toggle("Show the sample Music icon in the second row", isOn: $secondRow)
+                .toggleStyle(.checkbox)
         }
     }
 }

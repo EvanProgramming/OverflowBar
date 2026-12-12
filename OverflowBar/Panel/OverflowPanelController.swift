@@ -56,7 +56,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             let items = self.store.overflowItems
             let controls = OverflowPanelControl.ordered(itemIDs: items.map(\.id), includesClose: self.store.usesAppHiding)
             return self.presentation.handleKey(event, controls: controls,
-                                               rightToLeft: NSApp.userInterfaceLayoutDirection == .rightToLeft) { control, button in
+                                               rightToLeft: self.presentation.rightToLeft) { control, button in
                 switch control {
                 case .item(let id):
                     if let item = items.first(where: { $0.id == id }) { self.activate(item, button: button) }
@@ -210,7 +210,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         let usableFrame = usableFrame(for: screen)
         guard !usableFrame.isNull, usableFrame.width > 0, usableFrame.height > 0 else { return false }
 
-        let layout = OverflowPanelLayout(itemCount: store.overflowItems.count,
+        let layout = OverflowPanelLayout(items: store.overflowItems,
                                          touchSized: store.usesAppHiding, hasFeedback: presentation.feedback != nil)
         let width = layout.width(available: usableFrame.width)
         let height = max(layout.rowHeight, measuredHeight ?? 0)

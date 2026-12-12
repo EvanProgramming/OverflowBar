@@ -1,9 +1,63 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import OverflowBar
 
 @MainActor
 final class MenuBarItemStoreTests: XCTestCase {
+    func testPermissionAndInventoryChangesPreserveLayoutWindowSize() async throws {
+        let (preferences, suite) = makePreferences()
+        let frameName = "OverflowBar.WindowTest." + UUID().uuidString
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            NSWindow.removeFrame(usingName: frameName)
+        }
+        let engine = StoreTestEngine(items: [])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        var access = false
+        let permissions = PermissionManager(checkAccessibility: { access }, registerApplication: { _ in }, promptForAccessibility: {})
+        let controller = LayoutWindowController(store: store, permissions: permissions, frameAutosaveName: frameName) {}
+        let window = try XCTUnwrap(controller.window)
+        let host = try XCTUnwrap(window.contentView as? NSHostingView<LayoutEditorView>)
+        window.setContentSize(NSSize(width: 520, height: 380))
+        host.layoutSubtreeIfNeeded()
+        let userFrame = window.frame
+
+        access = true
+        engine.items = (0..<80).map { item("entry-\($0)") }
+        permissions.refresh()
+        store.refresh()
+        func containsPopulatedTable(_ view: NSView) -> Bool {
+            if let table = view as? NSTableView { return table.numberOfRows == 80 }
+            return view.subviews.contains(where: containsPopulatedTable)
+        }
+        await waitUntil {
+            host.layoutSubtreeIfNeeded()
+            return containsPopulatedTable(host)
+        }
+        XCTAssertEqual(host.sizingOptions, [])
+        XCTAssertEqual(window.frame.size, userFrame.size)
+        window.setContentSize(window.contentMinSize)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, window.contentMinSize)
+    }
+
+    func testRestoredLayoutWindowFitsTheCurrentDisplay() {
+        let display = CGRect(x: -1280, y: 40, width: 1280, height: 740)
+        let userFrame = CGRect(x: -1080, y: 200, width: 615, height: 487)
+        XCTAssertEqual(LayoutWindowController.fitting(userFrame, in: display, defaultHeight: 566), userFrame)
+
+        let oversized = CGRect(x: -810, y: -620, width: 670, height: 1400)
+        let fitted = LayoutWindowController.fitting(oversized, in: display, defaultHeight: 566)
+        XCTAssertEqual(fitted, CGRect(x: -810, y: 214, width: 670, height: 566))
+
+        let onDisconnectedScreen = CGRect(x: 2000, y: 60, width: 700, height: 440)
+        let recovered = LayoutWindowController.fitting(onDisconnectedScreen, in: display, defaultHeight: 566)
+        XCTAssertEqual(recovered.size, onDisconnectedScreen.size)
+        XCTAssertEqual(recovered.midX, display.midX)
+        XCTAssertEqual(recovered.midY, display.midY)
+    }
+
     func testFirstInventorySeedsKnownItemsInsteadOfSelectingEverything() async {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }

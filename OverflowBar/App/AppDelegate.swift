@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let permissions = PermissionManager()
     private let preferences = PreferencesStore()
     private var statusBarController: StatusBarController?
-    private var layoutWindowController: NSWindowController?
+    private var layoutWindowController: LayoutWindowController?
     private var settingsWindowController: SettingsWindowController?
     private var onboardingWindowController: NSWindowController?
     private var returnToLayoutOnClose = false
@@ -32,7 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         installApplicationMenu()
         statusBarController = StatusBarController(store: store,
                                                  showLayout: { [weak self] in self?.showLayout() },
-                                                 showSettings: { [weak self] in self?.showSettings() })
+                                                 showSettings: { [weak self] in self?.showSettings() },
+                                                 showAbout: { [weak self] in self?.openAbout() })
         store.startMonitoring()
         let loginLaunch = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
         let arguments = ProcessInfo.processInfo.arguments
@@ -55,11 +56,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         main.addItem(appItem)
         appItem.submenu = menu
         menu.addItem(withTitle: "About OverflowBar", action: #selector(openAbout), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Edit Layout…", action: #selector(showLayout), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(openPreferences), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit OverflowBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        let layoutItem = NSMenuItem()
+        main.addItem(layoutItem)
+        layoutItem.submenu = LayoutWindowController.menuBarCommands(usesAppHiding: store.usesAppHiding)
 
         let windowItem = NSMenuItem()
         let window = NSMenu(title: "Window")
@@ -72,7 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func openPreferences() { showSettings() }
-    @objc private func openAbout() { showSettings(section: .about) }
+    @objc private func openAbout() {
+        let credits = NSMutableAttributedString(string: "Built with contributions from Ice and Thaw.\n",
+                                               attributes: [.foregroundColor: NSColor.labelColor])
+        let notices = URL(string: "https://github.com/EvanProgramming/OverflowBar/blob/main/THIRD_PARTY_NOTICES.md")!
+        credits.append(NSAttributedString(string: "Third-Party Notices", attributes: [.link: notices]))
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     func showSettings(section: SettingsSection? = nil) {
         if settingsWindowController == nil {
@@ -93,23 +106,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         if layoutWindowController == nil {
-            let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 920, height: 610),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-            window.title = "Menu Bar Layout"
-            window.titleVisibility = .hidden
-            window.contentView = NSHostingView(rootView: LayoutEditorView(
-                store: store, permissions: permissions,
-                showSettings: { [weak self] in self?.showSettings(section: .permissions) }))
-            window.contentMinSize = .init(width: 530, height: 450)
-            window.center()
-            window.setFrameAutosaveName("OverflowBarLayoutEditor")
-            layoutWindowController = NSWindowController(window: window)
+            layoutWindowController = LayoutWindowController(store: store, permissions: permissions) { [weak self] in
+                self?.showSettings(section: .permissions)
+            }
         }
         layoutWindowController?.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    func checkForUpdates() {
+    @objc func checkForUpdates() {
         updaterController?.checkForUpdates(nil)
     }
 
@@ -120,22 +125,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             returnToLayoutOnClose = layoutWindowController?.window?.isVisible == true
             layoutWindowController?.window?.orderOut(nil)
             let window = NSWindow(
-                contentRect: .init(x: 0, y: 0, width: 730, height: 560),
+                contentRect: .init(x: 0, y: 0, width: 560, height: 390),
                 styleMask: [.titled, .closable, .resizable],
                 backing: .buffered,
                 defer: false
             )
             window.delegate = self
-            window.title = "Welcome to OverflowBar"
-            window.titleVisibility = .hidden
-            window.titlebarAppearsTransparent = true
+            window.title = "OverflowBar Setup"
             window.isReleasedWhenClosed = false
-            window.contentMinSize = .init(width: 530, height: 450)
-            window.contentView = NSHostingView(rootView: OnboardingView(
+            window.contentMinSize = .init(width: 500, height: 340)
+            let content = NSHostingView(rootView: OnboardingView(
                 store: store,
                 permissions: permissions,
                 onComplete: { [weak self] completion in self?.completeOnboarding(completion) }
             ))
+            content.sizingOptions = []
+            window.contentView = content
             window.center()
             let controller = NSWindowController(window: window)
             onboardingWindowController = controller

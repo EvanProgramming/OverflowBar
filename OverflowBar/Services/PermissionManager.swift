@@ -13,6 +13,7 @@ final class PermissionManager: ObservableObject {
 
     @Published private(set) var accessibilityStatus: AccessibilityStatus = .idle
     @Published private(set) var screenRecordingGranted = false
+    @Published private(set) var hasRequestedScreenRecording = false
     var accessibilityGranted: Bool { accessibilityStatus == .enabled }
 
     private let checkAccessibility: () -> Bool
@@ -90,6 +91,7 @@ final class PermissionManager: ObservableObject {
     func requestScreenRecording() {
         refresh()
         guard !screenRecordingGranted else { return }
+        hasRequestedScreenRecording = true
         SCShareableContent.getWithCompletionHandler { _, _ in
             Task { @MainActor in self.refresh() }
         }

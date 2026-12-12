@@ -33,12 +33,12 @@ private struct LayoutDragItem: Codable, Transferable {
 }
 
 private struct LayoutItemArtwork: View {
-    let item: MenuBarItem
+    @ObservedObject var item: MenuBarItem
     var size: CGFloat = 22
 
     var body: some View {
         Group {
-            if let image = item.displayImage {
+            if let image = item.iconImage ?? (item.isProtectedSystemItem ? nil : item.applicationIcon) {
                 Image(nsImage: image)
                     .renderingMode(item.usesTemplateIcon ? .template : .original)
                     .resizable()
@@ -48,7 +48,7 @@ private struct LayoutItemArtwork: View {
                     .font(.system(size: size * 0.72, weight: .medium))
             }
         }
-        .foregroundStyle(OverflowBrand.ink)
+        .foregroundStyle(.primary)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
@@ -57,8 +57,6 @@ private struct LayoutItemArtwork: View {
 private enum LayoutDestination: String, CaseIterable {
     case menuBar = "Menu Bar"
     case secondRow = "Second Row"
-
-    var symbol: String { self == .menuBar ? "menubar.rectangle" : "rectangle.bottomthird.inset.filled" }
 }
 
 struct LayoutPreview: View {
@@ -67,16 +65,19 @@ struct LayoutPreview: View {
     let usesAppHiding: Bool
     var selectedOrder: [String]? = nil
     var onSelectionChange: ((MenuBarItem, Bool) -> Void)? = nil
-    @State private var highlightedLane: LayoutDestination?
+    @State private var targetedDestination: LayoutDestination?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(LayoutDestination.allCases, id: \.self) { destination in
-                lane(destination, items(in: destination))
+        GroupBox {
+            VStack(spacing: 0) {
+                lane(.menuBar)
+                Divider()
+                lane(.secondRow)
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout Preview")
+        .help("Drag items between Menu Bar and Second Row, or change their location in the list.")
     }
 
     private func items(in destination: LayoutDestination) -> [MenuBarItem] {
@@ -90,50 +91,40 @@ struct LayoutPreview: View {
         return selectedOrder.compactMap { byID[$0] }
     }
 
-    private func lane(_ destination: LayoutDestination, _ laneItems: [MenuBarItem]) -> some View {
+    private func lane(_ destination: LayoutDestination) -> some View {
+        let icons = items(in: destination)
         let isSecondRow = destination == .secondRow
-        let labelColor = isSecondRow ? OverflowBrand.cobalt : OverflowBrand.ink
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
-                Image(systemName: destination.symbol)
-                    .foregroundStyle(labelColor)
-                    .accessibilityHidden(true)
-                Text(destination.rawValue)
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text(laneItems.count, format: .number)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("\(laneItems.count) icons")
-            }
-            HStack(spacing: 5) {
-                if laneItems.isEmpty {
-                    Text(isSecondRow ? "No icons assigned" : "No visible icons")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 28)
-                } else {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 5) {
-                            ForEach(laneItems) { item in previewIcon(item, isSecondRow: isSecondRow) }
-                        }
-                        .padding(.vertical, 2)
+        return HStack(spacing: 12) {
+            Text(destination.rawValue)
+                .font(.body.weight(.medium))
+                .fixedSize()
+                .accessibilityValue("\(icons.count) icons")
+
+            if icons.isEmpty {
+                Spacer(minLength: 0)
+                Text(isSecondRow ? "Drop icons here" : "No icons")
+                    .foregroundStyle(.primary.opacity(0.8))
+                    .font(.callout)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 1) {
+                        ForEach(icons) { item in previewIcon(item, isSecondRow: isSecondRow) }
                     }
-                    .scrollIndicators(.automatic)
                 }
+                .defaultScrollAnchor(.trailing)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(isSecondRow ? OverflowBrand.cobalt.opacity(0.065) : Color(nsColor: .controlBackgroundColor),
-                    in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 7)
+        .frame(minHeight: 34)
+        .contentShape(Rectangle())
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(highlightedLane == destination ? OverflowBrand.cobalt : .secondary.opacity(0.3),
-                              style: StrokeStyle(lineWidth: highlightedLane == destination ? 2 : 1,
-                                                 dash: laneItems.isEmpty && isSecondRow ? [4, 4] : []))
-                .allowsHitTesting(false)
+            if targetedDestination == destination {
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .dropDestination(for: LayoutDragItem.self) { transfers, _ in
             guard let onSelectionChange else { return false }
@@ -143,18 +134,18 @@ struct LayoutPreview: View {
             for choice in choices { onSelectionChange(choice.item, isSecondRow) }
             return !choices.isEmpty
         } isTargeted: { active in
-            if active && onSelectionChange != nil { highlightedLane = destination }
-            else if highlightedLane == destination { highlightedLane = nil }
+            if active && onSelectionChange != nil { targetedDestination = destination }
+            else if targetedDestination == destination { targetedDestination = nil }
         }
     }
 
     @ViewBuilder
     private func previewIcon(_ item: MenuBarItem, isSecondRow: Bool) -> some View {
-        let artwork = LayoutItemArtwork(item: item, size: 21)
-            .frame(width: 29, height: 28)
+        let artwork = LayoutItemArtwork(item: item, size: 17)
+            .frame(width: 28, height: 28)
             .contentShape(Rectangle())
+        let command = isSecondRow ? "Move to Menu Bar" : "Move to Second Row"
         if let onSelectionChange, let id = item.layoutSelectionID(usesAppHiding: usesAppHiding) {
-            let command = isSecondRow ? "Move to Menu Bar" : "Move to Second Row"
             artwork
                 .draggable(LayoutDragItem(selectionID: id))
                 .contextMenu { Button(command) { onSelectionChange(item, !isSecondRow) } }
@@ -171,6 +162,24 @@ struct LayoutPreview: View {
     }
 }
 
+private enum LayoutTableRow: Identifiable {
+    case choice(LayoutChoice)
+    case unavailable(MenuBarItem)
+    case otherItems(Int)
+
+    enum ID: Hashable {
+        case choice(String), unavailable(String), otherItems
+    }
+
+    var id: ID {
+        switch self {
+        case .choice(let choice): .choice(choice.id)
+        case .unavailable(let item): .unavailable(item.id)
+        case .otherItems: .otherItems
+        }
+    }
+}
+
 struct LayoutSelectionPicker: View {
     let items: [MenuBarItem]
     let selectedIDs: Set<String>
@@ -178,99 +187,133 @@ struct LayoutSelectionPicker: View {
     let allowsSelection: Bool
     let onRefresh: () -> Void
     let onSelectionChange: (MenuBarItem, Bool) -> Void
+    @State private var selectedRow: LayoutTableRow.ID?
     @State private var showsUnavailable = false
 
     var body: some View {
         let choices = LayoutChoice.choices(from: items, usesAppHiding: usesAppHiding)
         let unavailable = items.filter { $0.layoutSelectionID(usesAppHiding: usesAppHiding) == nil }
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center) {
-                Text(usesAppHiding ? "Applications" : "Menu Bar Icons")
-                    .font(.title3.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button(action: onRefresh) {
-                    Image(systemName: "arrow.clockwise")
-                        .frame(width: 23, height: 23)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Refresh Icons")
-                .help("Refresh Icons")
-            }
-            if usesAppHiding && !choices.isEmpty {
-                Text("All menu bar icons from an app share the same destination.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            if choices.isEmpty {
+        VStack(alignment: .leading, spacing: 0) {
+            if items.isEmpty {
                 ContentUnavailableView {
-                    Label(items.isEmpty ? "No Icons Found" : "No Movable Icons", systemImage: "menubar.rectangle")
+                    Label("No Menu Bar Items", systemImage: "menubar.rectangle")
                 } description: {
-                    Text("Open an app with a menu bar icon, then refresh.")
+                    Text("Open an app with a menu bar item, then refresh.")
+                } actions: {
+                    Button("Refresh", action: onRefresh)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: 0) {
+                if choices.isEmpty || usesAppHiding {
+                    Text(choices.isEmpty ? "Open an app with a movable menu bar item to get started." :
+                            "Each app’s menu bar items share one location.")
+                        .font(.callout)
+                        .foregroundStyle(.primary.opacity(0.8))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 7)
+                }
+                Table(of: LayoutTableRow.self, selection: $selectedRow) {
+                    TableColumn(usesAppHiding ? "Application" : "Menu Bar Item") { row in
+                        itemName(row)
+                    }
+                    TableColumn("Location") { row in
+                        location(row)
+                    }
+                    .width(min: 132, ideal: 156)
+                } rows: {
                     ForEach(choices) { choice in
-                        pickerRow(choice)
-                        if choice.id != choices.last?.id { Divider().padding(.leading, 44) }
-                    }
-                }
-                .padding(.horizontal, 12)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-            }
-            if !unavailable.isEmpty {
-                DisclosureGroup(isExpanded: $showsUnavailable) {
-                    ForEach(unavailable) { item in
-                        HStack(spacing: 10) {
-                            LayoutItemArtwork(item: item, size: 18)
-                            Text(item.title.isEmpty ? item.ownerName : item.title)
-                            Spacer()
-                            Text(item.isProtectedSystemItem ? "Managed by macOS" : "Unavailable")
-                                .font(.caption).foregroundStyle(.secondary)
+                        if allowsSelection {
+                            TableRow(LayoutTableRow.choice(choice)).draggable(LayoutDragItem(selectionID: choice.id))
+                        } else {
+                            TableRow(LayoutTableRow.choice(choice))
                         }
-                        .padding(.vertical, 3)
-                        .accessibilityElement(children: .combine)
                     }
-                } label: {
-                    Text("Other Icons (\(unavailable.count))").font(.callout)
+                    if !unavailable.isEmpty {
+                        DisclosureTableRow(LayoutTableRow.otherItems(unavailable.count), isExpanded: $showsUnavailable) {
+                            ForEach(unavailable) { item in TableRow(LayoutTableRow.unavailable(item)) }
+                        }
+                    }
                 }
-                .padding(.horizontal, 4)
+                .tableStyle(.inset)
+                .alternatingRowBackgrounds(.disabled)
+                .contextMenu(forSelectionType: LayoutTableRow.ID.self) { ids in
+                    if let choice = selectedChoice(ids.first, in: choices) {
+                        Button(selectedIDs.contains(choice.id) ? "Move to Menu Bar" : "Move to Second Row") {
+                            onSelectionChange(choice.item, !selectedIDs.contains(choice.id))
+                        }
+                    }
+                } primaryAction: { ids in
+                    if let choice = selectedChoice(ids.first, in: choices) {
+                        onSelectionChange(choice.item, !selectedIDs.contains(choice.id))
+                    }
+                }
+                .onKeyPress(.return, phases: .down) { press in
+                    guard press.modifiers.isEmpty, let choice = selectedChoice(selectedRow, in: choices) else { return .ignored }
+                    onSelectionChange(choice.item, !selectedIDs.contains(choice.id))
+                    return .handled
+                }
             }
         }
     }
 
-    private func pickerRow(_ choice: LayoutChoice) -> some View {
-        let inSecondRow = selectedIDs.contains(choice.id)
-        let detail = choice.iconCount > 1 ? "\(choice.iconCount) menu bar icons" : choice.item.title
-        let art = LayoutItemArtwork(item: choice.item, size: 23).frame(width: 30, height: 30)
-        return HStack(spacing: 9) {
-            if allowsSelection {
-                art.draggable(LayoutDragItem(selectionID: choice.id))
-                    .help("Drag to Menu Bar or Second Row")
-            } else {
-                art
+    private func selectedChoice(_ rowID: LayoutTableRow.ID?, in choices: [LayoutChoice]) -> LayoutChoice? {
+        guard allowsSelection, case .choice(let id) = rowID else { return nil }
+        return choices.first { $0.id == id }
+    }
+
+    @ViewBuilder
+    private func itemName(_ row: LayoutTableRow) -> some View {
+        switch row {
+        case .otherItems(let count):
+            Text("Other Icons (\(count))").foregroundStyle(.primary.opacity(0.8))
+        case .unavailable(let item):
+            HStack(spacing: 8) {
+                LayoutItemArtwork(item: item, size: 18)
+                Text(item.title.isEmpty ? item.ownerName : item.title)
+                    .lineLimit(1)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(choice.item.ownerName).font(.body.weight(.medium))
-                if !detail.isEmpty && detail != choice.item.ownerName {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+            .help(item.tooltip)
+        case .choice(let choice):
+            HStack(spacing: 8) {
+                LayoutItemArtwork(item: choice.item, size: 20)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(choice.item.ownerName)
+                    if choice.iconCount > 1 {
+                        Text("\(choice.iconCount) menu bar items").font(.caption).foregroundStyle(.primary.opacity(0.8))
+                    } else if !choice.item.title.isEmpty && choice.item.title != choice.item.ownerName {
+                        Text(choice.item.title).font(.caption).foregroundStyle(.primary.opacity(0.8))
+                    }
                 }
+                .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Picker("Destination for \(choice.item.tooltip)", selection: Binding(
-                get: { inSecondRow ? LayoutDestination.secondRow : .menuBar },
+            .padding(.vertical, 2)
+            .help(choice.item.tooltip)
+        }
+    }
+
+    @ViewBuilder
+    private func location(_ row: LayoutTableRow) -> some View {
+        switch row {
+        case .otherItems:
+            EmptyView()
+        case .unavailable(let item):
+            Text(item.isProtectedSystemItem ? "Managed by macOS" : "Unavailable")
+                .font(.callout)
+                .foregroundStyle(.primary.opacity(0.8))
+        case .choice(let choice):
+            Picker("Location for \(choice.item.tooltip)", selection: Binding(
+                get: { selectedIDs.contains(choice.id) ? LayoutDestination.secondRow : .menuBar },
                 set: { onSelectionChange(choice.item, $0 == .secondRow) }
             )) {
-                ForEach(LayoutDestination.allCases, id: \.self) { place in
-                    Text(place.rawValue).tag(place)
+                ForEach(LayoutDestination.allCases, id: \.self) { destination in
+                    Text(destination.rawValue).tag(destination)
                 }
             }
             .labelsHidden()
             .pickerStyle(.menu)
             .fixedSize()
             .disabled(!allowsSelection)
-            .accessibilityLabel("Destination for \(choice.item.tooltip)")
+            .accessibilityLabel("Location for \(choice.item.tooltip)")
         }
-        .padding(.vertical, 6)
     }
 }

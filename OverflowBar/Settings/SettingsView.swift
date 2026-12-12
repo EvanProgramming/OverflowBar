@@ -1,39 +1,63 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable {
-    case behavior = "Behavior"
+    case general = "General"
     case permissions = "Permissions"
-    case about = "About"
 
-    var symbol: String {
-        switch self {
-        case .behavior: "switch.2"
-        case .permissions: "hand.raised"
-        case .about: "info.circle"
+    var symbol: String { self == .general ? "gearshape" : "hand.raised" }
+}
+
+@MainActor
+private final class PreferenceTabs: NSTabViewController {
+    private static let paneKey = "OverflowBarSettingsPane"
+    private var restoring = true
+
+    func restoreSelection() {
+        if let name = UserDefaults.standard.string(forKey: Self.paneKey),
+           let index = tabViewItems.firstIndex(where: { $0.label == name }) {
+            selectedTabViewItemIndex = index
         }
+        restoring = false
+        updatePane()
+    }
+
+    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: tabViewItem)
+        if !restoring { updatePane() }
+    }
+
+    private func updatePane() {
+        guard tabViewItems.indices.contains(selectedTabViewItemIndex), let window = view.window else { return }
+        let pane = tabViewItems[selectedTabViewItemIndex]
+        window.title = pane.label
+        UserDefaults.standard.set(pane.label, forKey: Self.paneKey)
+        guard let contentSize = pane.viewController?.preferredContentSize, contentSize.height > 0 else { return }
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        window.setFrame(frame, display: true)
     }
 }
 
 @MainActor
 final class SettingsWindowController: NSWindowController {
-    private let tabs = NSTabViewController()
+    private let tabs = PreferenceTabs()
 
     init(store: MenuBarItemStore, permissions: PermissionManager,
          showOnboarding: @escaping () -> Void, checkForUpdates: @escaping () -> Void) {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 530, height: 410),
-                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 480, height: 210),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: window)
         tabs.tabStyle = .toolbar
         for section in SettingsSection.allCases {
             let content: NSViewController
             switch section {
-            case .behavior:
-                content = NSHostingController(rootView: BehaviorSettingsView(showOnboarding: showOnboarding))
+            case .general:
+                content = NSHostingController(rootView: GeneralSettingsView(
+                    showOnboarding: showOnboarding, checkForUpdates: checkForUpdates))
+                content.preferredContentSize = NSSize(width: 480, height: 190)
             case .permissions:
-                content = NSHostingController(rootView: PermissionsSettingsView(
-                    permissions: permissions, store: store))
-            case .about:
-                content = NSHostingController(rootView: AboutSettingsView(checkForUpdates: checkForUpdates))
+                content = NSHostingController(rootView: PermissionsSettingsView(permissions: permissions, store: store))
+                content.preferredContentSize = NSSize(width: 480, height: store.usesAppHiding ? 170 : 265)
             }
             let tab = NSTabViewItem(viewController: content)
             tab.label = section.rawValue
@@ -41,12 +65,10 @@ final class SettingsWindowController: NSWindowController {
             tabs.addTabViewItem(tab)
         }
         window.contentViewController = tabs
-        window.title = "OverflowBar Settings"
         window.toolbarStyle = .preference
-        window.contentMinSize = .init(width: 440, height: 350)
-        window.setContentSize(.init(width: 530, height: 410))
+        window.toolbar?.allowsUserCustomization = false
+        tabs.restoreSelection()
         window.center()
-        window.setFrameAutosaveName("OverflowBarPreferences")
     }
 
     @available(*, unavailable)
@@ -57,27 +79,30 @@ final class SettingsWindowController: NSWindowController {
     }
 }
 
-private struct BehaviorSettingsView: View {
+private struct GeneralSettingsView: View {
     @StateObject private var login = LaunchAtLoginManager()
     @AppStorage("hoverRevealEnabled") private var hoverRevealEnabled = false
     let showOnboarding: () -> Void
+    let checkForUpdates: () -> Void
 
     var body: some View {
-        Form {
-            Section("Startup") {
-                Toggle("Open at login", isOn: Binding(get: { login.isEnabled }, set: login.setEnabled))
-                if let error = login.errorMessage {
-                    Label(error, systemImage: "exclamationmark.circle").font(.callout)
+        ScrollView {
+            Form {
+                LabeledContent("Startup") {
+                    Toggle("Open OverflowBar at login", isOn: Binding(get: { login.isEnabled }, set: login.setEnabled))
                 }
+                if let error = login.errorMessage { Text(error).font(.callout) }
+                LabeledContent("Second row") {
+                    Toggle("Open when the pointer enters the menu bar", isOn: $hoverRevealEnabled)
+                }
+                LabeledContent("Setup") { Button("Run Setup Again…", action: showOnboarding) }
+                LabeledContent("Updates") { Button("Check for Updates…", action: checkForUpdates) }
             }
-            Section("Second Row") {
-                Toggle("Open when the pointer enters the menu bar", isOn: $hoverRevealEnabled)
-            }
-            Section("Setup") {
-                Button("Run Setup Again…", action: showOnboarding)
-            }
+            .formStyle(.columns)
+            .toggleStyle(.checkbox)
+            .padding(22)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
-        .formStyle(.grouped)
         .onAppear { login.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in login.refresh() }
     }
@@ -88,24 +113,29 @@ private struct PermissionsSettingsView: View {
     @ObservedObject var store: MenuBarItemStore
 
     var body: some View {
-        Form {
-            Section {
-                Text("Let OverflowBar arrange your icons and open their original menus.")
-                AccessibilityPermissionControls(permissions: permissions)
-            } header: {
-                Label("Accessibility", systemImage: "accessibility")
-            }
-            if !store.usesAppHiding {
-                Section {
-                    Text("Add live icon previews to the second row. You can also use it with app icons.")
-                    PreviewPermissionControls(permissions: permissions)
-                } header: {
-                    Label("Screen Recording", systemImage: "record.circle")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Accessibility").font(.headline)
+                    Text("Arrange menu bar icons and open their menus.")
+                    AccessibilityPermissionControls(permissions: permissions)
+                }
+                if !store.usesAppHiding {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Screen Recording").font(.headline)
+                        Text("Optional. Show live icon previews in the second row.")
+                        PreviewPermissionControls(permissions: permissions)
+                    }
+                }
+                Divider()
+                HStack {
+                    Spacer()
+                    Button("Refresh Status", action: permissions.refresh)
                 }
             }
-            Button("Refresh Status", action: permissions.refresh)
+            .padding(22)
         }
-        .formStyle(.grouped)
         .onAppear { permissions.refresh() }
     }
 }
@@ -115,21 +145,20 @@ struct AccessibilityPermissionControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            LabeledContent {
-                if permissions.accessibilityGranted {
-                    Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
-                } else if permissions.accessibilityStatus == .idle {
-                    Button("Enable Accessibility…", action: permissions.requestAccessibility)
-                } else {
+            if permissions.accessibilityGranted {
+                Label("Access granted", systemImage: "checkmark")
+            } else if permissions.accessibilityStatus == .idle {
+                Button("Enable Accessibility…", action: permissions.requestAccessibility)
+            } else {
+                HStack {
+                    Text(status)
                     Button("Open System Settings…", action: permissions.openAccessibilitySettings)
                 }
-            } label: {
-                Text(status)
             }
             if permissions.accessibilityStatus == .waiting || permissions.accessibilityStatus == .unavailable {
                 Text("Turn on OverflowBar in \(paneName). If it’s already on, remove the old entry, add this copy, then quit and reopen OverflowBar.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Show This Copy in Finder", action: permissions.revealCurrentApplication)
             }
@@ -156,45 +185,13 @@ struct PreviewPermissionControls: View {
     @ObservedObject var permissions: PermissionManager
 
     var body: some View {
-        HStack {
-            Text(permissions.screenRecordingGranted ? "Access granted" : "Optional")
-            Spacer()
-            if permissions.screenRecordingGranted {
-                Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
-            } else {
-                Button("Enable…", action: permissions.requestScreenRecording)
-                    .accessibilityLabel("Enable Screen Recording")
-                Button("Open Settings…", action: permissions.openScreenRecordingSettings)
-                    .accessibilityLabel("Open Screen Recording Settings")
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-}
-
-private struct AboutSettingsView: View {
-    let checkForUpdates: () -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().interpolation(.high).frame(width: 88, height: 88)
-                    .accessibilityHidden(true)
-                VStack(spacing: 4) {
-                    Text("OverflowBar").font(.largeTitle.bold())
-                    Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown")")
-                        .foregroundStyle(.secondary)
-                }
-                Text("A second row for your menu bar.")
-                Button("Check for Updates…", action: checkForUpdates)
-                Divider().frame(maxWidth: 280).padding(.vertical, 4)
-                Text("Built with contributions from Ice and Thaw.")
-                    .foregroundStyle(.secondary).font(.callout)
-                Link("Third-Party Notices", destination: URL(string: "https://github.com/EvanProgramming/OverflowBar/blob/main/THIRD_PARTY_NOTICES.md")!)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(24)
+        if permissions.screenRecordingGranted {
+            Label("Access granted", systemImage: "checkmark")
+        } else if permissions.hasRequestedScreenRecording {
+            Button("Open Screen Recording Settings…", action: permissions.openScreenRecordingSettings)
+        } else {
+            Button("Enable Screen Recording…", action: permissions.requestScreenRecording)
+                .help("Optional. App icons are available without Screen Recording.")
         }
     }
 }

@@ -29,6 +29,22 @@ final class NativeWorkerIntegrationTests: XCTestCase {
             XCTAssertTrue(matches.first.map { $0.windowID > 0 && $0.frame.height > 0 && $0.displayID != nil } ?? false)
         }
     }
+    @MainActor func testDiscoveryReconnectsAfterLastPeerCleanup() async throws {
+        let first = EngineWorkerClient()
+        _ = try await first.discover()
+        first.cancel()
+
+        // Cross the Settings cleanup grace while a newly launched service is still
+        // inside launchd's default ten-second respawn interval.
+        try await Task.sleep(for: .milliseconds(1500))
+        let second = EngineWorkerClient()
+        defer { second.cancel() }
+        let start = ContinuousClock.now
+        let snapshot = try await second.discover()
+        if #unavailable(macOS 27.0) { XCTAssertFalse(snapshot.isEmpty) }
+        XCTAssertLessThan(start.duration(to: .now), .seconds(4))
+    }
+
     @MainActor func testConcurrentDiscoveryDoesNotQueueTwoFullScans() async throws {
         let first = EngineWorkerClient(), second = EngineWorkerClient()
         defer { first.cancel(); second.cancel() }

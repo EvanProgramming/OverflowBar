@@ -8,15 +8,18 @@ final class StatusBarController: NSObject {
     private let panelController: OverflowPanelController
     private let showLayout: () -> Void
     private let showSettings: () -> Void
+    private let showAbout: () -> Void
     private var compactDividerFrame: CGRect?
     private var hoverTimer: Timer?
     private var hoverRevealState = MenuBarHoverRevealState()
     private var screenObserver: NSObjectProtocol?
 
-    init(store: MenuBarItemStore, showLayout: @escaping () -> Void, showSettings: @escaping () -> Void) {
+    init(store: MenuBarItemStore, showLayout: @escaping () -> Void,
+         showSettings: @escaping () -> Void, showAbout: @escaping () -> Void) {
         self.store = store
         self.showLayout = showLayout
         self.showSettings = showSettings
+        self.showAbout = showAbout
         // Build SwiftUI first so status-host configuration remains contiguous.
         panelController = OverflowPanelController(store: store, showLayout: showLayout, showSettings: showSettings)
         if !store.usesAppHiding {
@@ -163,6 +166,7 @@ final class StatusBarController: NSObject {
         add("Restore Originals", #selector(restoreFromMenu),
             enabled: !store.nativeOperationInProgress && (store.groupHidden || store.layoutManagementEnabled || store.hasPendingRestoration))
         menu.addItem(.separator())
+        add("About OverflowBar", #selector(showAboutFromMenu))
         add("Quit OverflowBar", #selector(quitFromMenu), key: "q")
         let anchor = button.overflowBarScreenFrame ?? store.nativeControlFrame("OverflowBarControlItem")
         let location = anchor.map { NSPoint(x: $0.minX, y: $0.minY) } ?? NSEvent.mouseLocation
@@ -170,6 +174,7 @@ final class StatusBarController: NSObject {
     }
 
     @objc private func editLayoutFromMenu() { showLayout() }
+    @objc private func showAboutFromMenu() { showAbout() }
     @objc private func openSettingsFromMenu() { showSettings() }
     @objc private func restoreFromMenu() { store.revealOriginals() }
     @objc private func quitFromMenu() { NSApp.terminate(nil) }
@@ -218,7 +223,7 @@ final class StatusBarController: NSObject {
         panelController.show(relativeTo: button, takeKeyboardFocus: false)
     }
 
-    private static func controlMark(open: Bool) -> NSImage {
+    static func controlMark(open: Bool) -> NSImage {
         let image = NSImage(size: .init(width: 18, height: 16), flipped: false) { _ in
             NSColor.black.set()
             NSBezierPath(roundedRect: .init(x: 1, y: 9, width: 9, height: 4), xRadius: 2, yRadius: 2).fill()

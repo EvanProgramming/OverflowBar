@@ -14,6 +14,9 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
     private let settingsQueue = DispatchQueue(label: "com.overflowbar.worker.settings", qos: .userInitiated)
     private let peerLock = NSLock()
     private var peers: [UUID: NSXPCConnection] = [:]
+    private var idleAfterPeer: UUID?
+    // launchd normally throttles respawns within ten seconds of service launch.
+    private let earliestIdleExit = DispatchTime.now() + .seconds(10)
     private let discoveryReplyLock = NSLock()
     private var discoveryReplies: [(Data?, String?) -> Void] = []
     private let parentRequirement: String
@@ -23,26 +26,35 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
         connection.exportedInterface = NSXPCInterface(with: EngineWorkerProtocol.self)
         connection.exportedObject = self
         let peer = UUID()
-        peerLock.lock(); peers[peer] = connection; peerLock.unlock()
-        connection.invalidationHandler = { [weak self] in
-            guard let self else { return }
-            self.peerLock.lock(); self.peers.removeValue(forKey: peer); let empty = self.peers.isEmpty; self.peerLock.unlock()
-            if empty {
-                self.settingsQueue.asyncAfter(deadline: .now() + 1) {
-                    self.peerLock.lock()
-                    let stillEmpty = self.peers.isEmpty
-                    self.peerLock.unlock()
-                    guard stillEmpty else { return }
-                    self.menuBarSettings.close()
-                    self.peerLock.lock()
-                    if self.peers.isEmpty { exit(0) }
-                    self.peerLock.unlock()
-                }
-            }
+        peerLock.withLock {
+            peers[peer] = connection
+            idleAfterPeer = nil
         }
+        connection.invalidationHandler = { [weak self] in self?.disconnected(peer) }
         connection.resume()
         return true
     }
+
+    private func disconnected(_ peer: UUID) {
+        let becameIdle = peerLock.withLock {
+            guard peers.removeValue(forKey: peer) != nil, peers.isEmpty else { return false }
+            idleAfterPeer = peer
+            return true
+        }
+        guard becameIdle else { return }
+
+        settingsQueue.asyncAfter(deadline: .now() + .seconds(1)) {
+            guard self.peerLock.withLock({ self.idleAfterPeer == peer }) else { return }
+            // Settings operations use this queue, so cleanup can't race a new switch.
+            self.menuBarSettings.close()
+            self.settingsQueue.asyncAfter(deadline: self.earliestIdleExit) {
+                self.peerLock.withLock {
+                    if self.idleAfterPeer == peer { exit(0) }
+                }
+            }
+        }
+    }
+
     func resolve(_ request: Data, reply: @escaping (Data?, String?) -> Void) {
         queue.async {
             guard let target = try? JSONDecoder().decode(EngineItemRecord.self, from: request), let pid = target.sourcePID else { reply(nil, "Unresolved source"); return }
