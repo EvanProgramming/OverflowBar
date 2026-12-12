@@ -1,38 +1,27 @@
 # Using OverflowBar
 
-Open OverflowBar from Applications. On first launch, setup guides you through permissions and icon selection. Later launches open **Menu Bar** settings.
+The redesigned source build opens setup on first launch. After you finish or choose **Set Up Later**, launching OverflowBar from Applications opens **Menu Bar Layout**. Opening at login then runs it in the background. The published v1.5.1 release has its layout controls in **Settings → Menu Bar**.
 
-## Choose icons
+## Arrange the second row
 
-1. Grant Accessibility so OverflowBar can identify and arrange supported status items.
-2. Optionally grant Screen Recording for live previews. Available application icons are used without it.
-3. Open **Menu Bar** settings, select **Refresh Icons**, and use the **Hide** switches to select the icons you want to move.
-4. In setup, select **Hide Icons & Finish**. In settings, turn on **Hide selected icons** and click **Apply**.
+1. On first launch, try moving the example icon, then choose the icons you want to arrange. **Set Up Later** leaves your layout as it is.
+2. For later changes, secondary-click the OverflowBar symbol in the menu bar and choose **Edit Layout…**. Drag an icon between **Menu Bar** and **Second Row**, or choose its destination in the named list. The preview shows your draft.
+3. Enable hiding if you want the original icons tucked away while OverflowBar runs. Grant Accessibility when prompted. **Apply** saves the draft and **Discard** returns to the saved layout. The status at the bottom reports the result of a hide or restore.
+4. On macOS 15 and 26, each eligible icon has its own destination. Optional Screen Recording adds live previews. On macOS 27, one choice affects all icons that share an app’s visibility switch. The second row uses application artwork and still opens individual controls.
 
-Protected system controls are excluded. Icons OverflowBar cannot safely identify remain visible.
+![Moving Music into the example second row during setup](assets/setup-example.png)
 
-## Open the second row
+## Open an icon
 
-Click **Open OverflowBar** in the menu bar to show the second row, then select an icon to open its original menu or popover. If the row contains more icons than fit on screen, scroll horizontally. The panel supports keyboard focus and arrow-key navigation; Escape dismisses an open panel.
+Click the two-row OverflowBar symbol. Click an icon to open its original menu, popover, or action. Use the arrow keys to move, Return to open, Shift-Return or secondary click for an alternate action, and Escape to dismiss. Longer rows scroll horizontally. On supported macOS 27 touch displays, tap to open or touch and hold for a secondary action.
 
-<table>
-  <tr><td><a href="assets/second-row-closed.png"><img src="assets/second-row-closed.png" alt="Menu bar with the OverflowBar row closed" /></a></td><td><a href="assets/second-row-open.png"><img src="assets/second-row-open.png" alt="Menu bar with the OverflowBar second row open" /></a></td></tr>
-  <tr><td align="center">Closed</td><td align="center">Open</td></tr>
-</table>
+<p><img src="assets/layout-preview.png" width="400" alt="Layout preview with one icon assigned to Second Row"></p>
+<p><img src="assets/second-row-redesign.png" width="135" alt="The installed shelf with the Amphetamine icon, Edit Layout, and Settings"></p>
 
-## Other settings
+## Preferences and recovery
 
-- **Show the second row when the pointer enters the menu bar** enables hover reveal.
-- **Open at login** starts OverflowBar in the background.
-- Turn off **Hide selected icons** and click **Apply** to reveal the selected items.
-- Select **Cancel** to stop an active layout operation.
-- Choose **More → Reset Icon Selection** and confirm to clear the selection and restore icons.
-- Quit OverflowBar to reveal managed icons while keeping saved choices.
-
-## If something does not work
-
-Items that cannot be identified or verified stay accessible. On macOS 27 the preview uses per-app System Settings switches and restores them when OverflowBar quits. See the [macOS 27 preview notes](../RELEASE_NOTES_MACOS27.md). Review [Troubleshooting](TROUBLESHOOTING.md) and [Permissions](PERMISSIONS.md) for recovery steps.
-
-## Related guides
+- Choose **Settings…** from the status menu or press **⌘,** in an OverflowBar window. **Behavior** contains open at login, pointer reveal, and setup replay. **Permissions** shows the access used on your version of macOS. **About** contains the update check.
+- Use **Layout Actions** in the editor to retry hiding or reveal the originals. Use **Cancel** to stop an operation. On macOS 27, choose **Restore Originals** to undo any visibility changes already made. To clear the selection and restore the menu bar, choose **Reset Icon Selection…** and confirm. A normal quit restores the managed icons and retains your choices.
+- On macOS 27, interrupted restoration can also be recovered from **System Settings → Menu Bar**. [macOS 27 preview notes](../RELEASE_NOTES_MACOS27.md)
 
 [Installation](INSTALLATION.md) · [Permissions](PERMISSIONS.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Privacy](../PRIVACY.md)

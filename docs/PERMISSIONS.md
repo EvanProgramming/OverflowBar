@@ -1,16 +1,16 @@
 # Permissions
 
-OverflowBar asks for access only for the menu-bar actions it performs. You control both grants in System Settings.
+You manage OverflowBar’s permissions in System Settings. The permissions shown in OverflowBar depend on your version of macOS.
 
 ## Accessibility
 
 Accessibility is required to identify, arrange, and activate supported menu-bar items. If it is off, icons remain available in the menu bar and the app reports that it cannot apply the layout.
 
-Open **System Settings → Privacy & Security → Accessibility**. Add or enable the installed OverflowBar application. Do not grant access to unrelated applications.
+In OverflowBar, choose **Enable Accessibility…**. In **System Settings → Privacy & Security**, add or enable the installed OverflowBar application under **Accessibility**. On macOS 27.0–27.2, look for **Device Control and Data Access**.
 
 ## Screen & System Audio Recording
 
-Screen Recording enables live status-icon previews. It is optional: OverflowBar can display available application icons without it. Preview captures stay in bounded memory on your Mac and are not uploaded.
+On macOS 15 and 26, optional Screen Recording enables live status-icon previews. OverflowBar can also display available application icons. The macOS 27 preview uses application artwork and skips this permission. Preview captures stay in bounded memory on your Mac and are not uploaded.
 
 Open **System Settings → Privacy & Security → Screen & System Audio Recording** and enable OverflowBar. macOS may require you to quit and reopen the app after changing this permission.
 

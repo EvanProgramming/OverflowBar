@@ -87,7 +87,9 @@ final class MenuBarItemStoreTests: XCTestCase {
 
         store.setLayoutManagementEnabled(true)
         await waitUntil { engine.applyCount == 1 }
+        store.lastActivationError = "Previous activation failed"
         store.retryHidingSelectedIcons()
+        XCTAssertNil(store.lastActivationError)
         await waitUntil { engine.applyCount == 2 && store.canRetryHiding }
 
         XCTAssertEqual(engine.appliedSelections, [["selected"], ["selected"]])
@@ -117,13 +119,55 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertEqual(preferences.selectedNativeItems, ["original"])
         XCTAssertTrue(engine.appliedSelections.isEmpty)
 
+        store.lastActivationError = "Previous activation failed"
         store.applyMenuBarChanges()
+        XCTAssertNil(store.lastActivationError)
         store.applyMenuBarChanges()
         await waitUntil { engine.applyCount == 1 }
         XCTAssertEqual(engine.appliedSelections, [["new"]])
         XCTAssertEqual(store.selectedIDs, ["new"])
         XCTAssertEqual(preferences.selectedNativeItems, ["new"])
         XCTAssertFalse(store.canApplyMenuBarChanges)
+    }
+
+    func testDiscardRestoresAppliedChoicesAndHidingWithoutTouchingEngine() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["original"]
+        preferences.layoutManagementEnabled = true
+        let engine = StoreTestEngine(items: [item("original"), item("new")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        await waitUntil { store.items.count == 2 }
+
+        let new = try XCTUnwrap(store.items.first { $0.id == "new" })
+        store.setSelected(new, selected: true)
+        store.setPendingHidingEnabled(false)
+        XCTAssertTrue(store.hasPendingMenuBarChanges)
+
+        store.discardMenuBarChanges()
+
+        XCTAssertEqual(store.pendingSelectionIDs, ["original"])
+        XCTAssertTrue(store.pendingHidingEnabled)
+        XCTAssertFalse(store.hasPendingMenuBarChanges)
+        XCTAssertEqual(preferences.selectedNativeItems, ["original"])
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+    }
+
+    func testMissingCaptureIsAssociatedWithTheUnavailableSelectedIcon() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["selected"]
+        let engine = StoreTestEngine(items: [item("selected"), item("visible")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        await waitUntil { store.items.count == 2 }
+
+        await withCheckedContinuation { done in
+            store.refreshImages { done.resume() }
+        }
+
+        XCTAssertEqual(store.unavailablePreviewIDs, ["selected"])
     }
 
     func testTurningHidingOffInSettingsWaitsForApply() async {

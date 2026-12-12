@@ -3,6 +3,25 @@ import XCTest
 @testable import OverflowBar
 
 final class OverflowPanelTests: XCTestCase {
+    func testEmptyPanelHasRoomForChoosingIconsAndSettings() {
+        let empty = OverflowPanelLayout(itemCount: 0, touchSized: false, hasFeedback: false)
+        XCTAssertGreaterThanOrEqual(empty.width(available: 1280), 240)
+        XCTAssertGreaterThanOrEqual(empty.rowHeight, 44)
+    }
+
+    func testCrowdedPanelStaysWithinItsDisplayAndKeyboardActionsHaveSpace() {
+        let crowded = OverflowPanelLayout(itemCount: 60, touchSized: true, hasFeedback: false)
+        XCTAssertEqual(crowded.slot, 44)
+        XCTAssertEqual(crowded.width(available: 320), 304)
+        XCTAssertEqual(crowded.width(available: 1920), 720)
+    }
+
+    func testFailureExpandsSingleIconPanelForReadableFeedback() {
+        let normal = OverflowPanelLayout(itemCount: 1, touchSized: false, hasFeedback: false)
+        let warning = OverflowPanelLayout(itemCount: 1, touchSized: false, hasFeedback: true)
+        XCTAssertGreaterThan(warning.width(available: 1280), normal.width(available: 1280))
+    }
+
     @MainActor
     func testExplicitPanelSupportsKeyboardAndEscape() {
         let panel = OverflowPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

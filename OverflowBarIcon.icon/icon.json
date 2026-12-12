@@ -1,110 +1,57 @@
 {
-  "fill" : {
-    "linear-gradient" : [
-      "extended-gray:0.96000,1.00000",
-      "extended-gray:0.73000,1.00000"
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.18431,0.39608,0.90980,1.00000",
+      "srgb:0.08627,0.17647,0.61176,1.00000"
     ],
-    "orientation" : {
-      "start" : {
-        "x" : 0.5,
-        "y" : 0
+    "orientation": {
+      "start": {
+        "x": 0.35,
+        "y": 0
       },
-      "stop" : {
-        "x" : 0.5,
-        "y" : 0.7
+      "stop": {
+        "x": 0.65,
+        "y": 1
       }
     }
   },
-  "groups" : [
+  "groups": [
     {
-      "layers" : [
+      "layers": [
         {
-          "glass" : false,
-          "image-name" : "Image.svg",
-          "name" : "Image",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              257.35841233476856,
-              -130.84768862081137
-            ]
-          }
-        },
-        {
-          "glass" : false,
-          "image-name" : "Image.svg",
-          "name" : "Image",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              129.64158018785076,
-              -130.84768862081125
-            ]
-          }
-        },
-        {
-          "glass" : false,
-          "image-name" : "Image.svg",
-          "name" : "Image",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              0,
-              -130.84768862081125
-            ]
-          }
-        },
-        {
-          "glass" : false,
-          "image-name" : "Image.svg",
-          "name" : "Image",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              -129.42548576027878,
-              -130.84768862081125
-            ]
-          }
-        },
-        {
-          "glass" : false,
-          "image-name" : "Image.svg",
-          "name" : "Image",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              -253.97628327067503,
-              -130.8476886208113
-            ]
-          }
-        },
-        {
-          "glass" : false,
-          "image-name" : "Image 2.svg",
-          "name" : "Image 2",
-          "position" : {
-            "scale" : 3,
-            "translation-in-points" : [
-              0,
-              60
-            ]
-          }
+          "glass": false,
+          "image-name": "Rails.svg",
+          "name": "Rows"
         }
       ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.24
       },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.5
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "Moving Tile.svg",
+          "name": "Moving Item"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.28
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
-      "watchOS"
-    ],
-    "squares" : "shared"
+  "supported-platforms": {
+    "squares": "shared"
   }
 }

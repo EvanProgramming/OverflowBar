@@ -24,28 +24,30 @@
 </p>
 
 <p align="center">
-  <a href="docs/assets/second-row-open.png"><img src="docs/assets/second-row-open.png" alt="OverflowBar's second row open beneath the macOS menu bar" width="800" /></a>
+  <a href="docs/assets/setup-example.png"><img src="docs/assets/setup-example.png" alt="Trying the two-row layout in the redesigned OverflowBar setup" width="620" /></a>
 </p>
 
 ## What is OverflowBar?
 
-OverflowBar is a **native macOS menu bar manager** built with SwiftUI, AppKit, and Liquid Glass. It tucks the status icons you select into a second row beneath the menu bar — keeping the original menu bar clear while every control stays one click away.
+OverflowBar is a **native macOS menu bar manager** built with SwiftUI, AppKit, and Liquid Glass. It gives selected menu bar items a second row where you can open their original controls.
 
 ## Highlights
 
-- **A second row, not a re-skin.** Your menu bar icons keep their original appearance and behavior; OverflowBar simply gives them a second home.
-- **Real menus and popovers.** Every icon opens its actual menu or popover — never a re-implementation.
-- **Safe and reversible.** Cancel, reset, or quit to bring every icon back to the menu bar.
+- **Preview your layout.** In the redesigned source build, drag an item between **Menu Bar** and **Second Row**, or pick its destination from the list. Click **Apply** when the layout looks right.
+- **Real menus and popovers.** OverflowBar sends supported clicks to the original app. If it can’t confirm an icon opened, it tells you how to reach the original.
+- **Restore the originals.** Reveal managed icons while keeping your saved layout, or reset the selection to start over.
 
 ## Features
 
 | Arrange your menu bar | Stay in control |
 | --- | --- |
-| **Choose icons individually**<br/>Select the status items OverflowBar can arrange. | **Use the original controls**<br/>Open source-app menus, popovers, and supported toggles. |
-| **Hide new icons automatically**<br/>Newly appearing eligible items join the saved selection while hiding is enabled. | **See live previews**<br/>Screen Recording enables captured previews; app icons remain available without it. |
-| **Retry a layout**<br/>Use the Settings toolbar to reveal the current arrangement and retry hiding without changing the saved selection. | **Use the keyboard and recover easily**<br/>Navigate the panel, cancel an operation, reset the selection, or quit to reveal the icons. |
+| **Choose what goes in the second row**<br/>On macOS 15 and 26, assign individual icons. In the macOS 27 preview, each choice includes all icons controlled by the same app switch. | **Use the original controls**<br/>Open source-app menus, popovers, and supported toggles. |
+| **Hide new icons automatically**<br/>On macOS 15 and 26, new eligible icons join the saved selection while hiding is enabled. | **Recognize your apps**<br/>On macOS 15 and 26, optional Screen Recording adds live icon previews. The macOS 27 second row uses application artwork. |
+| **Retry a layout**<br/>Use Layout Actions in the editor to retry hiding the saved selection. | **Use the keyboard and recover easily**<br/>Navigate the panel, cancel an operation, reset the selection, or quit to reveal the icons. |
 
 ## See it in action
+
+These previews show the published v1.5 interface. The screenshot above shows setup in the redesigned source build.
 
 <p align="center">
   <img src="assets/overflowbar-demo.gif" alt="OverflowBar demo: opening the second row" width="800" />
@@ -82,13 +84,11 @@ OverflowBar targets macOS 15 and ships a universal Apple silicon and Intel build
 
 ## Quick start
 
-1. Enable **Accessibility** to arrange selected icons and open their controls.
-2. Optionally enable **Screen Recording** for live icon previews.
-3. In **Choose Icons**, select the status items to move.
-4. Select **Hide Icons & Finish**.
-5. Click **Open OverflowBar** in the menu bar, then choose an icon.
+In the redesigned source build, try the moving-icon example, choose your icons, and select **Apply Layout**. Let OverflowBar use Accessibility to arrange and open them. Screen Recording is optional on macOS 15 and 26. The macOS 27 preview uses application artwork.
 
-Turn off **Hide selected icons** and click **Apply** to restore the selected icons. **Cancel** stops an active operation. **Reset Icon Selection** restores all icons and clears the selection. Quitting reveals icons while keeping your saved choices.
+Click the OverflowBar symbol to open the second row. To change the layout, secondary-click the symbol and choose **Edit Layout…**. Drag icons between rows or use the destination menus, then click **Apply**. Use **Layout Actions** to restore icons, retry hiding, or reset the selection.
+
+The downloadable v1.5.1 release uses **Choose Icons → Hide Icons & Finish** during setup and **Settings → Menu Bar** for later changes.
 
 ## Documentation
 
@@ -105,7 +105,7 @@ Turn off **Hide selected icons** and click **Apply** to restore the selected ico
 <details>
   <summary>Does OverflowBar need Screen Recording to hide icons?</summary>
 
-No. Accessibility enables native arrangement and activation; Screen Recording only adds live previews.
+No. Accessibility lets OverflowBar arrange and open supported items. On macOS 15 and 26, Screen Recording adds optional live previews.
 
 </details>
 
@@ -119,7 +119,7 @@ No. Preview captures and layout selections stay local. See [Privacy](PRIVACY.md)
 <details>
   <summary>How do I restore every icon?</summary>
 
-In Settings, choose **More → Reset Icon Selection**. Quitting also reveals the icons without clearing your saved selection.
+In the layout editor, choose **Layout Actions → Reset Icon Selection…**. In v1.5.1, use **Settings → More → Reset Icon Selection**. Quitting reveals managed icons and keeps your selection.
 
 </details>
 
