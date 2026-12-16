@@ -128,14 +128,17 @@ import Combine
         needsReapply = true; previousSignature = []; refresh()
     }
     func pauseForSetup() {
+        cancelMenuBarWork()
+        previousSignature = []
+        needsReapply = true
+    }
+    private func cancelMenuBarWork() {
         refreshTask?.cancel()
         retryTask?.cancel()
         activationTask?.cancel()
         layoutTask?.cancel()
         cancelPendingCapture()
         engine.cancel()
-        previousSignature = []
-        needsReapply = true
     }
     func refresh() {
         guard hasMenuBarAccess() else { return }
@@ -147,6 +150,7 @@ import Combine
                 if self.refreshRequested { self.refreshRequested = false; self.refresh() }
             }
             do {
+                try Task.checkCancellation()
                 let snapshot = try await self.engine.discover()
                 guard !Task.isCancelled else { return }
                 if self.discoveryFailed { self.layoutOperationMessage = nil; self.discoveryFailed = false }
@@ -317,6 +321,7 @@ import Combine
                 self.refresh()
             }
             do {
+                try Task.checkCancellation()
                 try await mac27.apply(selected: [], hidden: hidden, automatic: automatic)
                 guard !Task.isCancelled else { return }
                 self.layoutOperationMessage = hidden ? "Only apps with a verified switch are managed." : "Original menu bar visibility restored."
@@ -341,6 +346,7 @@ import Combine
                 if self.refreshRequested { self.refreshRequested = false; self.refresh() }
             }
             do {
+                try Task.checkCancellation()
                 try await self.engine.apply(selected: selection, hidden: hidden, automatic: automatic)
                 guard !Task.isCancelled else { return }
                 self.updateInventory(self.engine.records)
@@ -359,22 +365,23 @@ import Combine
         if usesAppHiding { beginAppLayout(hidden: true); return }
         retryTask = Task { [weak self] in
             guard let self else { return }
+            defer { self.retryTask = nil }
+            guard !Task.isCancelled else { return }
             let currentLayout = self.layoutTask
             currentLayout?.cancel()
             self.engine.cancel()
             await currentLayout?.value
-            guard !Task.isCancelled else { self.retryTask = nil; return }
+            guard !Task.isCancelled else { return }
             self.automaticManagementSuspended = false
             self.applyLayout(automatic: false)
             let retryLayout = self.layoutTask
             await retryLayout?.value
-            self.retryTask = nil
         }
     }
     func cancelOperation() {
         dismissActivationFeedback()
         automaticManagementSuspended = true
-        activationTask?.cancel(); layoutTask?.cancel(); captureTask?.cancel(); engine.cancel()
+        activationTask?.cancel(); layoutTask?.cancel(); cancelPendingCapture(); engine.cancel()
         layoutOperationMessage = usesAppHiding ? "Canceled. Use Restore Originals to restore any changes." : "Canceled. Menu bar icons are visible."
     }
     func restoreAllAndDisable() {
@@ -392,7 +399,7 @@ import Combine
         setLayoutManagementEnabled(false)
     }
     func prepareForTermination(completion: @escaping () -> Void) {
-        activationTask?.cancel(); layoutTask?.cancel(); refreshTask?.cancel(); engine.cancel(); cancelPendingCapture()
+        cancelMenuBarWork()
         if let mac27 {
             Task {
                 await mac27.restoreForQuit()
@@ -413,7 +420,7 @@ import Combine
         guard !selected.isEmpty else { captureCallbacks.complete(); return }
         captureGeneration += 1; let generation = captureGeneration
         captureTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             let frames = await self.engine.capture(selected)
             guard self.captureGeneration == generation else { return }
             self.captureTask = nil
@@ -439,6 +446,7 @@ import Combine
         activationTask = Task { [weak self] in
             guard let self else { return }
             defer { self.activationTask = nil }
+            guard !Task.isCancelled else { return }
             let result = await self.engine.activate(item.id, button: mouseButton)
             guard !Task.isCancelled else { return }
             if result != .activated { self.automaticManagementSuspended = true }

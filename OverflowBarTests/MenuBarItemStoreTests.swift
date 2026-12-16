@@ -130,6 +130,37 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertEqual(engine.appliedSelections, [["first", "second"]])
     }
 
+    func testSetupCancelsQueuedWorkBeforeItReachesTheEngine() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["first"]
+        let engine = StoreTestEngine(items: [item("first")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        let first = try XCTUnwrap(store.items.first)
+        var completedPreviews = 0
+
+        // Revoke in the same main actor turn, before any queued job starts.
+        store.refresh()
+        store.refreshImages { completedPreviews += 1 }
+        store.activate(first)
+        store.hasMenuBarAccess = { false }
+        store.pauseForSetup()
+        await waitUntil { !store.nativeOperationInProgress }
+        XCTAssertTrue(engine.records.isEmpty)
+        XCTAssertEqual(engine.captureCount, 0)
+        XCTAssertEqual(engine.activationCount, 0)
+        XCTAssertEqual(completedPreviews, 1)
+
+        store.hasMenuBarAccess = { true }
+        store.setLayoutManagementEnabled(true)
+        store.hasMenuBarAccess = { false }
+        store.pauseForSetup()
+        await waitUntil { !store.nativeOperationInProgress }
+        XCTAssertEqual(engine.applyCount, 0)
+        XCTAssertTrue(preferences.layoutManagementEnabled)
+    }
+
     func testAccessLostDuringLayoutCanResumeAfterConfirmation() async {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
@@ -410,6 +441,8 @@ private final class StoreTestEngine: MenuBarEngine {
     private(set) var records: [EngineItemRecord] = []
     private(set) var appliedSelections: [[String]] = []
     private(set) var applyCount = 0
+    private(set) var captureCount = 0
+    private(set) var activationCount = 0
     private(set) var maximumConcurrentApplies = 0
     private var activeApplies = 0
     var waitForCancel = false
@@ -432,7 +465,13 @@ private final class StoreTestEngine: MenuBarEngine {
         try Task.checkCancellation()
         visibility?(hidden)
     }
-    func capture(_ items: [EngineItemRecord]) async -> [EngineCaptureFrame] { [] }
-    func activate(_ id: String, button: CGMouseButton) async -> MenuBarActivationResult { .activated }
+    func capture(_ items: [EngineItemRecord]) async -> [EngineCaptureFrame] {
+        captureCount += 1
+        return []
+    }
+    func activate(_ id: String, button: CGMouseButton) async -> MenuBarActivationResult {
+        activationCount += 1
+        return .activated
+    }
     func cancel() { cancelCount += 1; applyContinuation?.resume(); applyContinuation = nil; visibility?(false) }
 }
