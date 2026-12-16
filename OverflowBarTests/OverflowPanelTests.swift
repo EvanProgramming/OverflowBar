@@ -1,9 +1,30 @@
 import AppKit
 import Carbon
+import SwiftUI
 import XCTest
 @testable import OverflowBar
 
 final class OverflowPanelTests: XCTestCase {
+    @MainActor
+    func testEitherAccessibilityPreferenceReplacesGlassAndTranslucentMaterials() throws {
+        XCTAssertFalse(MenuBarMaterial(reduceTransparency: false, contrast: .standard).isOpaque)
+        for (reduce, contrast) in [(true, ColorSchemeContrast.standard), (false, .increased), (true, .increased)] {
+            let material = MenuBarMaterial(reduceTransparency: reduce, contrast: contrast)
+            XCTAssertTrue(material.isOpaque)
+            for scheme in [ColorScheme.light, .dark] {
+                let sample = VStack(spacing: 0) {
+                    Rectangle().fill(material.menuBarFill).frame(width: 144, height: 34)
+                    Capsule().fill(material.fallbackRowFill).frame(width: 144, height: 44)
+                }.environment(\.colorScheme, scheme)
+                let image = try XCTUnwrap(ImageRenderer(content: sample).cgImage)
+                let rep = NSBitmapImageRep(cgImage: image)
+                for y in [17, 56] {
+                    XCTAssertEqual(try XCTUnwrap(rep.colorAt(x: 72, y: y)).alphaComponent, 1)
+                }
+            }
+        }
+    }
+
     func testEmptyPanelFitsOneLabeledActionAndItsSettingsButton() {
         let empty = OverflowPanelLayout(itemWidths: [], touchSized: false, hasFeedback: false)
         let width = empty.width(available: 1280)
@@ -11,7 +32,7 @@ final class OverflowPanelTests: XCTestCase {
         XCTAssertGreaterThan(width, titleWidth + empty.slot + 32)
         XCTAssertLessThan(width, 200)
         XCTAssertFalse(empty.scrolls(at: width))
-        XCTAssertEqual(empty.rowHeight, 40)
+        XCTAssertEqual(empty.rowHeight, 48)
     }
 
     func testCrowdedPanelStaysWithinItsDisplayAndKeyboardActionsHaveSpace() {
@@ -69,6 +90,7 @@ final class OverflowPanelTests: XCTestCase {
         let state = OverflowPanelPresentationState()
         let controls = OverflowPanelControl.ordered(itemIDs: ["a", "b", "c", "d", "e"], includesClose: false)
         state.keyboardSelection = controls.first
+        XCTAssertFalse(state.showsKeyboardFocus)
         var activated: OverflowPanelControl?
         panel.onShelfKey = { event in
             state.handleKey(event, controls: controls, rightToLeft: false) { choice, _ in activated = choice }
@@ -77,6 +99,7 @@ final class OverflowPanelTests: XCTestCase {
             panel.sendEvent(key(kVK_RightArrow, modifiers: [.function, .numericPad]))
         }
         XCTAssertEqual(state.keyboardSelection, .settings)
+        XCTAssertTrue(state.showsKeyboardFocus)
         panel.sendEvent(key(kVK_Return))
         XCTAssertEqual(activated, .settings)
     }

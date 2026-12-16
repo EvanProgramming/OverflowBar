@@ -3,18 +3,19 @@ import Carbon
 import ApplicationServices
 import OSLog
 import Sparkle
-import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let store = MenuBarItemStore()
     let permissions = PermissionManager()
     private let preferences = PreferencesStore()
+    private lazy var setup = OnboardingGate(preferences: preferences, permissions: permissions)
     private var statusBarController: StatusBarController?
     private var layoutWindowController: LayoutWindowController?
     private var settingsWindowController: SettingsWindowController?
-    private var onboardingWindowController: NSWindowController?
-    private var returnToLayoutOnClose = false
+    private var onboardingWindowController: OnboardingWindowController?
+    private var returnToLayout = false
+    private var returnToSettings = false
     private var updaterController: SPUStandardUpdaterController?
     private var closing = false
     private var activationObserver: NSObjectProtocol?
@@ -23,30 +24,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Logger(subsystem: "com.overflowbar.app", category: "startup").info("Accessibility trusted: \(AXIsProcessTrusted(), privacy: .public)")
         let testing = NSClassFromString("XCTestCase") != nil || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         if !testing { updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil) }
-        activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.permissions.refresh() }
-        }
         NSApp.setActivationPolicy(.accessory)
         // Hosted tests must not register controls under the installed app's autosave identities.
         if testing { return }
         installApplicationMenu()
+        activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.permissions.refresh()
+                if self.statusBarController != nil { _ = self.requireAccess() }
+            }
+        }
+        let loginLaunch = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
+        let arguments = ProcessInfo.processInfo.arguments
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            guard self.requireAccess() else { return }
+            self.startMenuBar()
+            if arguments.contains("--show-settings") { self.showSettings() }
+            else if arguments.contains("--show-onboarding") { self.showOnboarding() }
+            else if arguments.contains("--show-panel") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.statusBarController?.showPanel() }
+            } else if arguments.contains("--show-layout") || !loginLaunch {
+                self.showLayout()
+            }
+        }
+    }
+
+    private func startMenuBar() {
+        guard statusBarController == nil else { return }
+        store.hasMenuBarAccess = { [weak self] in self?.requireAccess() ?? false }
         statusBarController = StatusBarController(store: store,
                                                  showLayout: { [weak self] in self?.showLayout() },
                                                  showSettings: { [weak self] in self?.showSettings() },
                                                  showAbout: { [weak self] in self?.openAbout() })
         store.startMonitoring()
-        let loginLaunch = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
-        let arguments = ProcessInfo.processInfo.arguments
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            if arguments.contains("--show-settings") { self.showSettings() }
-            else if arguments.contains("--show-onboarding") { self.showOnboarding() }
-            else if arguments.contains("--show-layout") { self.showLayout() }
-            else if !arguments.contains("--show-panel") {
-                if !self.preferences.hasCompletedOnboarding { self.showOnboarding() }
-                else if !loginLaunch { self.showLayout() }
-            }
+    }
+
+    private func requireAccess() -> Bool {
+        guard !closing else { return false }
+        let wasReviewing = setup.mode == .review
+        guard setup.canUseMenuBar() else {
+            // Background discovery also passes through this gate. Don't steal
+            // focus back from System Settings while the user grants access.
+            if wasReviewing { pauseForRequiredSetup() }
+            if onboardingWindowController == nil { showOnboarding() }
+            return false
         }
+        return true
+    }
+
+    private func pauseForRequiredSetup() {
+        statusBarController?.pauseForSetup()
+        // Keep setup reachable with the Dock or Command-Tab while the user
+        // grants access in System Settings, including during a setup replay.
+        NSApp.setActivationPolicy(.regular)
+    }
+
+    private func canShowWindow() -> Bool {
+        if let onboardingWindowController {
+            onboardingWindowController.showWindow(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return false
+        }
+        return requireAccess()
     }
 
     private func installApplicationMenu() {
@@ -88,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func showSettings(section: SettingsSection? = nil) {
+        guard canShowWindow() else { return }
         if settingsWindowController == nil {
             settingsWindowController = SettingsWindowController(
                 store: store, permissions: permissions,
@@ -100,11 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func showLayout() {
-        if let setup = onboardingWindowController, setup.window?.isVisible == true {
-            setup.showWindow(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return
-        }
+        guard canShowWindow() else { return }
         if layoutWindowController == nil {
             layoutWindowController = LayoutWindowController(store: store, permissions: permissions) { [weak self] in
                 self?.showSettings(section: .permissions)
@@ -122,56 +160,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let onboardingWindowController {
             onboardingWindowController.showWindow(nil)
         } else {
-            returnToLayoutOnClose = layoutWindowController?.window?.isVisible == true
+            setup.review()
+            returnToLayout = layoutWindowController?.window?.isVisible == true
+            returnToSettings = settingsWindowController?.window?.isVisible == true
+            settingsWindowController?.window?.orderOut(nil)
             layoutWindowController?.window?.orderOut(nil)
-            let window = NSWindow(
-                contentRect: .init(x: 0, y: 0, width: 560, height: 390),
-                styleMask: [.titled, .closable, .resizable],
-                backing: .buffered,
-                defer: false
+            let controller = OnboardingWindowController(
+                setup: setup, usesAppHiding: store.usesAppHiding,
+                onContinue: { [weak self] in self?.completeOnboarding() },
+                onClose: { [weak self] in self?.onboardingWindowController?.close() }
             )
-            window.delegate = self
-            window.title = "OverflowBar Setup"
-            window.isReleasedWhenClosed = false
-            window.contentMinSize = .init(width: 500, height: 340)
-            let content = NSHostingView(rootView: OnboardingView(
-                store: store,
-                permissions: permissions,
-                onComplete: { [weak self] completion in self?.completeOnboarding(completion) }
-            ))
-            content.sizingOptions = []
-            window.contentView = content
-            window.center()
-            let controller = NSWindowController(window: window)
+            controller.window?.delegate = self
             onboardingWindowController = controller
+            if setup.mode != .review { pauseForRequiredSetup() }
             controller.showWindow(nil)
         }
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func completeOnboarding(_ completion: OnboardingCompletion) {
-        completion.apply(to: store)
-        preferences.hasCompletedOnboarding = true
-        store.refresh()
-        returnToLayoutOnClose = false
+    private func completeOnboarding() {
+        guard setup.finish() else {
+            _ = requireAccess()
+            return
+        }
         onboardingWindowController?.close()
+        NSApp.setActivationPolicy(.accessory)
+        startMenuBar()
         showLayout()
     }
 
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === onboardingWindowController?.window else { return }
         onboardingWindowController = nil
-        if returnToLayoutOnClose && !closing { showLayout() }
-        returnToLayoutOnClose = false
+        guard !closing, setup.mode != nil else { return }
+        guard setup.cancelReview() else {
+            NSApp.terminate(nil)
+            return
+        }
+        if returnToLayout || !returnToSettings { showLayout() }
+        if returnToSettings { showSettings() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !preferences.hasCompletedOnboarding { showOnboarding() } else { showLayout() }
+        showLayout()
         return true
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let statusBarController else { return .terminateNow }
+        guard let statusBarController else { closing = true; return .terminateNow }
         guard store.usesAppHiding else {
             closing = true
             statusBarController.prepareForTermination {}

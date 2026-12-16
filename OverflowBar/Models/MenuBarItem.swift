@@ -93,7 +93,10 @@ final class MenuBarItem: ObservableObject, Identifiable {
         self.isProtectedSystemItem = isProtectedSystemItem
     }
 
-    var tooltip: String { title.isEmpty ? ownerName : "\(ownerName) — \(title)" }
+    var tooltip: String {
+        if title.isEmpty || title.localizedCaseInsensitiveCompare(ownerName) == .orderedSame { return ownerName }
+        return "\(ownerName) — \(title)"
+    }
     /// Control Center-hosted status windows contain monochrome template glyphs.
     /// Recolor those captures so white menu-bar glyphs remain visible on a
     /// light OverflowBar panel/settings surface; application-owned images keep

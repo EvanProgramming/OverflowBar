@@ -6,6 +6,8 @@ The community build is ad-hoc signed and not notarized. Download it from the [of
 
 ## The OverflowBar symbol or second row is missing
 
+In the source build, finish [setup](USAGE.md#first-launch) first. OverflowBar adds its menu bar control after you grant Accessibility and click **Continue**.
+
 Open **Edit Layout…** and refresh the icon list. If the symbol remains unavailable, reopen the app from Applications and choose **Layout Actions → Reset Icon Selection…** to restore the menu-bar icons. Some macOS Tahoe installations retain ownership references in Control Center's protected state; this is a system issue, not a state to repair by repeatedly resetting Control Center.
 
 Do not edit protected Control Center preferences, change the app's bundle identifier, or repeatedly attempt to recreate controls. OverflowBar makes one bounded recovery attempt and leaves icons accessible when it cannot verify the result. Include the macOS and OverflowBar versions in a report.
@@ -14,7 +16,9 @@ On a Mac with a camera housing, a crowded menu bar can place OverflowBar’s con
 
 ## No icons appear in the list
 
-If the editor shows **Menu Bar Access**, choose **Enable Accessibility…**. If you already requested access, choose **Open System Settings…** and turn on OverflowBar. Once access is granted, open an app with a menu bar icon and choose **Refresh Icons**. Expand **Other Icons** to see protected controls marked **Managed by macOS** and unidentified items marked **Unavailable**.
+If setup is still open, choose **Enable…** next to **Accessibility**. If you already requested access, choose **Open Settings…** and turn on OverflowBar. If it looks enabled but Continue is disabled, see [local build recovery](PERMISSIONS.md#after-replacing-a-local-build).
+
+Once setup is complete, open an app with a menu bar icon and choose **Refresh Icons** in the editor. Expand **Other Icons** to see protected controls marked **Managed by macOS** and unidentified items marked **Unavailable**.
 
 ## Preview images are missing
 

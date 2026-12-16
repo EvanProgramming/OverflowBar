@@ -1,259 +1,154 @@
+import AppKit
 import SwiftUI
 
-enum OnboardingStep: Hashable {
-    case welcome
-    case chooseIcons
-    case accessibility
-}
-
-enum OnboardingCompletion: Equatable {
-    case finish(selectedIDs: [String], hideSelectedIcons: Bool)
-    case setUpLater
-
-    @MainActor func apply(to store: MenuBarItemStore) {
-        guard case .finish(let selectedIDs, let hideSelectedIcons) = self else { return }
-        store.configureSelection(selectedIDs, hideSelectedIcons: hideSelectedIcons)
-    }
-}
-
-struct OnboardingFlowState: Equatable {
-    private(set) var step: OnboardingStep = .welcome
-    private(set) var selectedIDs: [String]
-
-    init(selectedIDs: [String]) {
-        self.selectedIDs = selectedIDs
+@MainActor
+final class OnboardingWindowController: NSWindowController {
+    init(setup: OnboardingGate, usesAppHiding: Bool,
+         onContinue: @escaping () -> Void, onClose: @escaping () -> Void) {
+        let size = NSSize(width: 536, height: usesAppHiding ? 392 : 470)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.titled, .closable, .resizable],
+                              backing: .buffered, defer: false)
+        super.init(window: window)
+        window.title = "OverflowBar Setup"
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = NSSize(width: 460, height: 370)
+        let content = NSHostingView(rootView: OnboardingView(
+            setup: setup, permissions: setup.permissions, usesAppHiding: usesAppHiding,
+            onContinue: onContinue, onClose: onClose))
+        content.sizingOptions = []
+        window.contentView = content
+        window.center()
     }
 
-    mutating func chooseItems() { step = .chooseIcons }
-
-    mutating func goBack() {
-        step = step == .accessibility ? .chooseIcons : .welcome
-    }
-
-    mutating func setSelected(_ id: String, selected: Bool) {
-        if selected, !selectedIDs.contains(id) {
-            selectedIDs.append(id)
-        } else if !selected {
-            selectedIDs.removeAll { $0 == id }
-        }
-    }
-
-    mutating func apply(accessibilityGranted: Bool) -> OnboardingCompletion? {
-        if !selectedIDs.isEmpty, !accessibilityGranted {
-            step = .accessibility
-            return nil
-        }
-        return .finish(selectedIDs: selectedIDs, hideSelectedIcons: !selectedIDs.isEmpty)
-    }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
 }
 
 struct OnboardingView: View {
-    @ObservedObject var store: MenuBarItemStore
+    @ObservedObject var setup: OnboardingGate
     @ObservedObject var permissions: PermissionManager
-    let onComplete: (OnboardingCompletion) -> Void
-    @State private var flow: OnboardingFlowState
-    @State private var showsPreviewPermissions = false
-
-    init(store: MenuBarItemStore, permissions: PermissionManager, onComplete: @escaping (OnboardingCompletion) -> Void) {
-        self.store = store
-        self.permissions = permissions
-        self.onComplete = onComplete
-        _flow = State(initialValue: OnboardingFlowState(selectedIDs: store.pendingSelectionOrder))
-    }
-
-    private var chooseTitle: String { store.usesAppHiding ? "Choose Apps" : "Choose Icons" }
-
-    private var hasSelectableItems: Bool {
-        store.items.contains { $0.layoutSelectionID(usesAppHiding: store.usesAppHiding) != nil }
-    }
+    let usesAppHiding: Bool
+    let onContinue: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            Group {
-                switch flow.step {
-                case .welcome: welcome
-                case .chooseIcons: choices
-                case .accessibility: access
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
-            HStack(spacing: 8) {
-                Button("Set Up Later") { onComplete(.setUpLater) }
-                    .keyboardShortcut(.cancelAction)
-                Spacer()
-                if flow.step != .welcome {
-                    Button("Back") { flow.goBack() }
-                }
-                primaryAction.keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-        }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .frame(minWidth: 500, minHeight: 340)
-        .onAppear { permissions.refresh(); store.refresh() }
-        .onChange(of: permissions.accessibilityGranted) { _, granted in
-            if granted { store.refresh() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            permissions.refresh()
-            store.refresh()
-        }
-    }
-
-    private var welcome: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(alignment: .center, spacing: 14) {
-                    Image(nsImage: NSApp.applicationIconImage)
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: 58, height: 58)
-                        .accessibilityHidden(true)
-                    heading("Set Up OverflowBar",
-                            detail: "Keep the icons you use less often in a second row. Click OverflowBar in your menu bar to open it.")
-                }
-                OnboardingMenuBarExample()
-            }
-            .frame(maxWidth: 418)
-            .padding(24)
-            .frame(maxWidth: .infinity)
-        }
-        .defaultScrollAnchor(.center, for: .alignment)
-    }
-
-    private var choices: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            heading(chooseTitle, detail: store.usesAppHiding
-                    ? "Choose the apps for your second row. Each choice includes all of that app’s menu bar icons."
-                    : "Choose the menu bar icons to keep in your second row.")
-            if !permissions.accessibilityGranted && !hasSelectableItems {
+            GeometryReader { bounds in
+                let reservedHeight: CGFloat = usesAppHiding ? 152 : 236
+                let demoHeight = min(176, max(96, bounds.size.height - reservedHeight))
+                let compact = demoHeight < 130
                 ScrollView {
-                    permissionSection("Allow Accessibility so OverflowBar can identify menu bar items you can move.")
-                        .padding(.vertical, 4)
-                }
-            } else {
-                LayoutSelectionPicker(
-                    items: store.items,
-                    selectedIDs: Set(flow.selectedIDs),
-                    usesAppHiding: store.usesAppHiding,
-                    allowsSelection: !store.nativeOperationInProgress,
-                    onRefresh: store.refresh,
-                    onSelectionChange: setSelection
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            if !store.usesAppHiding {
-                DisclosureGroup("Live Icon Previews", isExpanded: $showsPreviewPermissions) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Optional Screen Recording access shows the current menu bar icons in place of app icons.")
-                            .font(.callout)
-                            .foregroundStyle(.primary.opacity(0.8))
-                        PreviewPermissionControls(permissions: permissions)
+                    VStack(spacing: 0) {
+                        MenuBarDemo()
+                            .frame(height: demoHeight)
+                        introduction
+                            .padding(.top, compact ? 10 : 22)
+                            .padding(.bottom, compact ? 10 : 20)
+                        PermissionRows(permissions: permissions, usesAppHiding: usesAppHiding)
+                            .padding(.horizontal, 30)
+                            .padding(.bottom, compact ? 8 : 18)
                     }
-                    .padding(.top, 5)
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
-        }
-        .padding(20)
-    }
-
-    private var access: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Allow Menu Bar Changes")
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-                permissionSection(store.usesAppHiding
-                               ? "Accessibility lets OverflowBar change which apps appear in the menu bar and open their menus from the second row."
-                               : "Accessibility lets OverflowBar move the icons you chose and open their menus from the second row.")
+            Divider()
+            HStack {
+                Button(setup.mode == .review && permissions.accessibilityGranted ? "Cancel" : "Quit OverflowBar",
+                       action: onClose)
+                Spacer()
+                Button("Continue", action: onContinue)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!permissions.accessibilityGranted)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            .controlSize(.large)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
         }
+        .onAppear { permissions.refresh() }
     }
 
-    private func permissionSection(_ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Accessibility", systemImage: "accessibility")
-                .font(.headline)
-            Text(detail)
-                .fixedSize(horizontal: false, vertical: true)
-            AccessibilityPermissionControls(permissions: permissions)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func setSelection(_ item: MenuBarItem, _ selected: Bool) {
-        if let id = item.layoutSelectionID(usesAppHiding: store.usesAppHiding) {
-            flow.setSelected(id, selected: selected)
-        }
-    }
-
-    @ViewBuilder
-    private var primaryAction: some View {
-        if flow.step == .welcome {
-            Button(chooseTitle) { flow.chooseItems() }
-        } else {
-            Button(flow.selectedIDs.isEmpty ? "Finish Setup" : "Apply Layout") {
-                if let completion = flow.apply(accessibilityGranted: permissions.accessibilityGranted) {
-                    onComplete(completion)
-                }
-            }
-            .disabled(store.nativeOperationInProgress || (flow.step == .accessibility && !permissions.accessibilityGranted))
-        }
-    }
-
-    private func heading(_ title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.title2.bold())
+    private var introduction: some View {
+        VStack(spacing: 6) {
+            Text(setup.mode == .restoreAccess ? "Restore Menu Bar Access" : "Welcome to OverflowBar")
+                .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(detail)
-                .fixedSize(horizontal: false, vertical: true)
+            if setup.mode == .restoreAccess {
+                Text(permissions.accessibilityGranted ? "You can use your saved layout again." :
+                    "Allow Accessibility again to use your saved layout.")
+            } else {
+                let mark = Text(Image(nsImage: StatusBarController.controlMark(open: false))).baselineOffset(-3)
+                Text("Click \(mark) in the menu bar to open your second row of icons.")
+                    .accessibilityLabel("Click OverflowBar in the menu bar to open your second row of icons.")
+            }
         }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 20)
     }
 }
 
-private struct OnboardingMenuBarExample: View {
-    @State private var secondRow = true
+/// A safe practice surface. No discovery, capture, or changes to the real menu bar.
+private struct MenuBarDemo: View {
+    @State private var open = false
+    @State private var hasInteracted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.menuBarMaterial) private var material
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .trailing, spacing: 2) {
-                HStack(spacing: 10) {
+        Button {
+            hasInteracted = true
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.13)) { open.toggle() }
+        } label: {
+            desktop.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(open ? "Hide the sample second row" : "Show the sample second row")
+        .help(open ? "Hide the sample second row" : "Show the sample second row")
+        .task {
+            if !reduceMotion { try? await Task.sleep(for: .milliseconds(350)) }
+            guard !Task.isCancelled, !hasInteracted else { return }
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.13)) { open = true }
+        }
+    }
+
+    private var desktop: some View {
+        ZStack(alignment: .top) {
+            MenuBarLandscape()
+            VStack(spacing: 8) {
+                HStack(spacing: 16) {
+                    Image(systemName: "apple.logo")
                     Text("Finder").fontWeight(.semibold)
                     Text("File")
                     Text("Edit")
-                    Spacer(minLength: 8)
-                    if !secondRow { Image(systemName: "music.note") }
-                    Image(systemName: "wifi")
+                    Spacer()
                     Image(systemName: "battery.75percent")
-                    Image(nsImage: StatusBarController.controlMark(open: secondRow))
+                    Image(systemName: "wifi")
+                    Image(systemName: "magnifyingglass")
+                    Text("9:41").monospacedDigit()
                 }
                 .font(.body)
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(Color(nsColor: .controlBackgroundColor))
-                .overlay(alignment: .bottom) { Divider() }
-                HStack(spacing: 7) {
-                    Image(systemName: "music.note")
-                    Divider().frame(height: 12)
-                    Image(systemName: "gearshape")
-                        .foregroundStyle(.secondary)
+                .padding(.horizontal, 18)
+                .frame(height: 34)
+                .background(material.menuBarFill)
+                .overlay {
+                    Image(nsImage: StatusBarController.controlMark(open: open))
+                        .frame(width: 36, height: 28)
+                        .background(.primary.opacity(open ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 6))
                 }
-                .font(.caption)
-                .padding(.horizontal, 8)
-                .frame(height: 22)
-                .background(.background, in: RoundedRectangle(cornerRadius: 5))
-                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.separator) }
-                .opacity(secondRow ? 1 : 0)
-                .padding(.trailing, 6)
+                SecondRowGlass(isPresented: open) {
+                    HStack(spacing: 0) {
+                        ForEach(["headphones", "cloud", "moon.fill", "music.note", "paperplane"], id: \.self) { icon in
+                            Image(systemName: icon).frame(width: 36)
+                        }
+                        Divider().frame(width: OverflowPanelLayout.dividerWidth, height: 18)
+                        Image(systemName: "slider.horizontal.3").frame(width: 36)
+                        Image(systemName: "gearshape").frame(width: 36)
+                    }
+                    .padding(.horizontal, OverflowPanelLayout.endPadding)
+                    .font(.system(size: 15, weight: .medium))
+                    .frame(height: 44)
+                }
             }
-            .accessibilityHidden(true)
-            Toggle("Show the sample Music icon in the second row", isOn: $secondRow)
-                .toggleStyle(.checkbox)
         }
     }
 }

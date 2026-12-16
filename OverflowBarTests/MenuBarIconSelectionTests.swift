@@ -2,6 +2,11 @@ import XCTest
 @testable import OverflowBar
 
 final class MenuBarIconSelectionTests: XCTestCase {
+    func testTooltipOnlyAddsDistinctStatusText() {
+        XCTAssertEqual(item(id: "app", title: "Example App", protected: false).tooltip, "Example App")
+        XCTAssertEqual(item(id: "sync", title: "Sync", protected: false).tooltip, "Example App — Sync")
+    }
+
     func testSelectionInventoryExcludesProtectedItemsAndPreservesMenuBarOrder() {
         let input = [
             item(id: "clock", title: "Clock", protected: true),

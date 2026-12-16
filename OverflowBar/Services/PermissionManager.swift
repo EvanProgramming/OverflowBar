@@ -17,6 +17,7 @@ final class PermissionManager: ObservableObject {
     var accessibilityGranted: Bool { accessibilityStatus == .enabled }
 
     private let checkAccessibility: () -> Bool
+    private let checkScreenRecording: () -> Bool
     private let registerApplication: (URL) -> Void
     private let promptForAccessibility: () -> Void
     private let accessibilityPollInterval: Duration
@@ -24,6 +25,10 @@ final class PermissionManager: ObservableObject {
 
     init(
         checkAccessibility: @escaping () -> Bool = { AXIsProcessTrusted() },
+        checkScreenRecording: @escaping () -> Bool = {
+            if #available(macOS 27, *) { return false }
+            return CGPreflightScreenCaptureAccess()
+        },
         registerApplication: @escaping (URL) -> Void = { url in
             let status = LSRegisterURL(url as CFURL, true)
             if status != noErr {
@@ -38,6 +43,7 @@ final class PermissionManager: ObservableObject {
         accessibilityPollInterval: Duration = .seconds(1)
     ) {
         self.checkAccessibility = checkAccessibility
+        self.checkScreenRecording = checkScreenRecording
         self.registerApplication = registerApplication
         self.promptForAccessibility = promptForAccessibility
         self.accessibilityPollInterval = accessibilityPollInterval
@@ -47,8 +53,9 @@ final class PermissionManager: ObservableObject {
     deinit { accessibilityPoll?.cancel() }
 
     func refresh() {
-        refreshAccessibility()
-        screenRecordingGranted = CGPreflightScreenCaptureAccess()
+        verifyAccessibility()
+        let granted = checkScreenRecording()
+        if screenRecordingGranted != granted { screenRecordingGranted = granted }
     }
 
     func requestAccessibility() {
@@ -56,7 +63,8 @@ final class PermissionManager: ObservableObject {
         promptForAccessibility()
     }
 
-    private func refreshAccessibility() {
+    @discardableResult
+    func verifyAccessibility() -> Bool {
         if checkAccessibility() {
             if accessibilityStatus != .enabled { accessibilityStatus = .enabled }
             accessibilityPoll?.cancel()
@@ -64,11 +72,11 @@ final class PermissionManager: ObservableObject {
         } else if accessibilityStatus == .enabled {
             accessibilityStatus = .idle
         }
+        return accessibilityGranted
     }
 
     private func prepareAccessibilityRequest() -> Bool {
-        refreshAccessibility()
-        guard !accessibilityGranted else { return false }
+        guard !verifyAccessibility() else { return false }
 
         // The system prompt looks up the bundle identifier in Launch Services.
         registerApplication(Bundle.main.bundleURL)
@@ -79,8 +87,7 @@ final class PermissionManager: ObservableObject {
                 do { try await Task.sleep(for: accessibilityPollInterval) }
                 catch { return }
                 guard !Task.isCancelled, let self else { return }
-                self.refreshAccessibility()
-                if self.accessibilityGranted { return }
+                if self.verifyAccessibility() { return }
             }
             self?.accessibilityStatus = .unavailable
             self?.accessibilityPoll = nil

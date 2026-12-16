@@ -54,10 +54,10 @@ final class SettingsWindowController: NSWindowController {
             case .general:
                 content = NSHostingController(rootView: GeneralSettingsView(
                     showOnboarding: showOnboarding, checkForUpdates: checkForUpdates))
-                content.preferredContentSize = NSSize(width: 480, height: 190)
+                content.preferredContentSize = NSSize(width: 480, height: 196)
             case .permissions:
                 content = NSHostingController(rootView: PermissionsSettingsView(permissions: permissions, store: store))
-                content.preferredContentSize = NSSize(width: 480, height: store.usesAppHiding ? 170 : 265)
+                content.preferredContentSize = NSSize(width: 480, height: store.usesAppHiding ? 155 : 226)
             }
             let tab = NSTabViewItem(viewController: content)
             tab.label = section.rawValue
@@ -86,22 +86,37 @@ private struct GeneralSettingsView: View {
     let checkForUpdates: () -> Void
 
     var body: some View {
-        ScrollView {
-            Form {
-                LabeledContent("Startup") {
-                    Toggle("Open OverflowBar at login", isOn: Binding(get: { login.isEnabled }, set: login.setEnabled))
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Toggle(isOn: Binding(get: { login.isEnabled }, set: login.setEnabled)) {
+                        Text("Open OverflowBar at login")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if let error = login.errorMessage { Text(error).font(.callout) }
+                    Divider()
+                    Toggle(isOn: $hoverRevealEnabled) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Show the second row on hover")
+                            Text("Move the pointer into the menu bar to open the row.")
+                                .font(.callout)
+                                .foregroundStyle(.primary.opacity(0.8))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
-                if let error = login.errorMessage { Text(error).font(.callout) }
-                LabeledContent("Second row") {
-                    Toggle("Open when the pointer enters the menu bar", isOn: $hoverRevealEnabled)
-                }
-                LabeledContent("Setup") { Button("Run Setup Again…", action: showOnboarding) }
-                LabeledContent("Updates") { Button("Check for Updates…", action: checkForUpdates) }
+                .toggleStyle(.switch)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 18)
             }
-            .formStyle(.columns)
-            .toggleStyle(.checkbox)
-            .padding(22)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .scrollBounceBehavior(.basedOnSize)
+            HStack {
+                Button("Run Setup Again…", action: showOnboarding)
+                Spacer()
+                Button("Check for Updates…", action: checkForUpdates)
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 18)
         }
         .onAppear { login.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in login.refresh() }
@@ -110,67 +125,109 @@ private struct GeneralSettingsView: View {
 
 private struct PermissionsSettingsView: View {
     @ObservedObject var permissions: PermissionManager
-    @ObservedObject var store: MenuBarItemStore
+    let store: MenuBarItemStore
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Accessibility").font(.headline)
-                    Text("Arrange menu bar icons and open their menus.")
-                    AccessibilityPermissionControls(permissions: permissions)
-                }
-                if !store.usesAppHiding {
-                    Divider()
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Screen Recording").font(.headline)
-                        Text("Optional. Show live icon previews in the second row.")
-                        PreviewPermissionControls(permissions: permissions)
-                    }
-                }
-                Divider()
-                HStack {
-                    Spacer()
-                    Button("Refresh Status", action: permissions.refresh)
-                }
+        VStack(alignment: .trailing, spacing: 0) {
+            ScrollView {
+                PermissionRows(permissions: permissions, usesAppHiding: store.usesAppHiding)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 18)
             }
-            .padding(22)
+            .scrollBounceBehavior(.basedOnSize)
+            Button("Refresh Status", action: permissions.refresh)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 18)
         }
         .onAppear { permissions.refresh() }
     }
 }
 
-struct AccessibilityPermissionControls: View {
+struct PermissionRows: View {
     @ObservedObject var permissions: PermissionManager
+    let usesAppHiding: Bool
+    @State private var showingRecovery = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if permissions.accessibilityGranted {
-                Label("Access granted", systemImage: "checkmark")
-            } else if permissions.accessibilityStatus == .idle {
-                Button("Enable Accessibility…", action: permissions.requestAccessibility)
-            } else {
-                HStack {
-                    Text(status)
-                    Button("Open System Settings…", action: permissions.openAccessibilitySettings)
+        VStack(alignment: .leading, spacing: 14) {
+            permission("Accessibility", symbol: "accessibility",
+                       description: accessDescription, granted: permissions.accessibilityGranted) {
+                if permissions.accessibilityStatus == .idle {
+                    Button("Enable…", action: permissions.requestAccessibility)
+                        .accessibilityLabel("Enable Accessibility…")
+                } else {
+                    VStack(spacing: 4) {
+                        Button("Open Settings…", action: permissions.openAccessibilitySettings)
+                            .accessibilityLabel("Open \(paneName) in System Settings…")
+                        Button("Already enabled?") { showingRecovery = true }
+                            .font(.callout)
+                            .buttonStyle(.link)
+                            .popover(isPresented: $showingRecovery) {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text("If you replaced OverflowBar, remove its old entry in System Settings. Add this copy, then quit and reopen the app.")
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Button("Show This Copy in Finder", action: permissions.revealCurrentApplication)
+                                }
+                                .padding()
+                                .frame(width: 286)
+                            }
+                    }
                 }
             }
-            if permissions.accessibilityStatus == .waiting || permissions.accessibilityStatus == .unavailable {
-                Text("Turn on OverflowBar in \(paneName). If it’s already on, remove the old entry, add this copy, then quit and reopen OverflowBar.")
-                    .font(.callout)
-                    .foregroundStyle(.primary.opacity(0.8))
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Show This Copy in Finder", action: permissions.revealCurrentApplication)
+            if !usesAppHiding {
+                Divider().padding(.leading, 40)
+                permission("Live Icon Previews", symbol: "macwindow",
+                           description: "Optional. Allow Screen Recording to see live updates such as sync progress.",
+                           granted: permissions.screenRecordingGranted) {
+                    if permissions.hasRequestedScreenRecording {
+                        Button("Open Settings…", action: permissions.openScreenRecordingSettings)
+                            .accessibilityLabel("Open Screen Recording Settings…")
+                    } else {
+                        Button("Enable…", action: permissions.requestScreenRecording)
+                            .accessibilityLabel("Enable Screen Recording…")
+                    }
+                }
             }
         }
     }
 
-    private var status: String {
+    private func permission<Control: View>(_ title: String, symbol: String, description: String, granted: Bool,
+                                           @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 23))
+                .foregroundStyle(.primary.opacity(0.8))
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline)
+                Text(description)
+                    .font(.callout)
+                    .foregroundStyle(.primary.opacity(0.8))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            if granted {
+                Label {
+                    Text("Enabled")
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+                .fixedSize()
+            } else {
+                control().fixedSize()
+            }
+        }
+    }
+
+    private var accessDescription: String {
         switch permissions.accessibilityStatus {
-        case .idle: "Access needed"
-        case .waiting: "Waiting for access…"
-        case .unavailable: "Access unconfirmed"
-        case .enabled: "Access granted"
+        case .idle, .enabled:
+            usesAppHiding ? "Required to hide apps in the menu bar and open their menus." :
+                            "Required to move menu bar icons and open their menus."
+        case .waiting, .unavailable:
+            "In System Settings, turn on OverflowBar under \(paneName)."
         }
     }
 
@@ -178,20 +235,5 @@ struct AccessibilityPermissionControls: View {
         if #available(macOS 27.3, *) { return "Accessibility" }
         if #available(macOS 27.0, *) { return "Device Control and Data Access" }
         return "Accessibility"
-    }
-}
-
-struct PreviewPermissionControls: View {
-    @ObservedObject var permissions: PermissionManager
-
-    var body: some View {
-        if permissions.screenRecordingGranted {
-            Label("Access granted", systemImage: "checkmark")
-        } else if permissions.hasRequestedScreenRecording {
-            Button("Open Screen Recording Settings…", action: permissions.openScreenRecordingSettings)
-        } else {
-            Button("Enable Screen Recording…", action: permissions.requestScreenRecording)
-                .help("Optional. App icons are available without Screen Recording.")
-        }
     }
 }

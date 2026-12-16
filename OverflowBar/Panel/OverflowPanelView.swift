@@ -13,6 +13,7 @@ enum OverflowPanelControl: Hashable {
 final class OverflowPanelPresentationState: ObservableObject {
     @Published var isPresented = false
     @Published var keyboardSelection: OverflowPanelControl?
+    @Published var showsKeyboardFocus = false
     @Published var feedback: String?
     var rightToLeft = false
 
@@ -27,9 +28,11 @@ final class OverflowPanelPresentationState: ObservableObject {
         switch Int(event.keyCode) {
         case kVK_LeftArrow, kVK_RightArrow:
             guard !shifted else { return false }
+            showsKeyboardFocus = true
             let forwards = (Int(event.keyCode) == kVK_RightArrow) != rightToLeft
             self.keyboardSelection = controls[min(max(current + (forwards ? 1 : -1), 0), controls.count - 1)]
         case kVK_Tab:
+            showsKeyboardFocus = true
             let next = current + (shifted ? -1 : 1)
             self.keyboardSelection = controls[(next + controls.count) % controls.count]
         case kVK_Return, kVK_ANSI_KeypadEnter, kVK_Space:
@@ -37,6 +40,7 @@ final class OverflowPanelPresentationState: ObservableObject {
             if shifted {
                 guard case .item = controls[current] else { return false }
             }
+            showsKeyboardFocus = true
             guard controls.contains(keyboardSelection) else {
                 self.keyboardSelection = .layout
                 return true
@@ -54,9 +58,12 @@ struct OverflowPanelLayout: Equatable {
     let touchSized: Bool
     let hasFeedback: Bool
 
-    static func slot(touchSized: Bool) -> CGFloat { touchSized ? 44 : 32 }
+    static func slot(touchSized: Bool) -> CGFloat { touchSized ? 44 : 36 }
     var slot: CGFloat { Self.slot(touchSized: touchSized) }
-    var rowHeight: CGFloat { slot + 8 }
+    static let glassInset: CGFloat = 2
+    static let endPadding: CGFloat = 7
+    static let dividerWidth: CGFloat = 13
+    var rowHeight: CGFloat { slot + 8 + Self.glassInset * 2 }
     var emptyActionTitle: String { touchSized ? String(localized: "Choose Apps…") : String(localized: "Choose Icons…") }
 
     private var naturalWidth: CGFloat {
@@ -69,8 +76,7 @@ struct OverflowPanelLayout: Equatable {
         } else {
             content = itemWidths.reduce(0, +)
         }
-        // Outer glass inset (4), row padding (8) and the padded divider (11).
-        return content + CGFloat(accessories) * slot + 23
+        return content + CGFloat(accessories) * slot + 2 * (Self.glassInset + Self.endPadding) + Self.dividerWidth
     }
 
     func width(available: CGFloat) -> CGFloat {
@@ -104,9 +110,6 @@ struct OverflowPanelView: View {
     let onResize: (CGFloat?) -> Void
 
     @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
     @FocusState private var nativeFocus: OverflowPanelControl?
 
     private var items: [MenuBarItem] { store.overflowItems }
@@ -119,20 +122,22 @@ struct OverflowPanelView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if presentation.isPresented {
-                surface(width: geometry.size.width)
-                    .padding(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { onResize($0) }
-                    .transition(reduceMotion ? .identity : .opacity)
-                    .onAppear { nativeFocus = presentation.keyboardSelection }
+            SecondRowGlass(isPresented: presentation.isPresented,
+                           expanded: layout.hasFeedback || layout.scrollbarHeight(at: geometry.size.width) > 0,
+                           inFloatingPanel: true) {
+                content(width: geometry.size.width)
+                    .onAppear { updateFocus() }
             }
+            .padding(OverflowPanelLayout.glassInset)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { onResize($0) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: layoutDirection, initial: true) { _, direction in
             presentation.rightToLeft = direction == .rightToLeft
         }
-        .onChange(of: presentation.keyboardSelection) { _, selected in nativeFocus = selected }
+        .onChange(of: presentation.keyboardSelection) { updateFocus() }
+        .onChange(of: presentation.showsKeyboardFocus) { updateFocus() }
         .onChange(of: controls) { _, controls in
             if let selection = presentation.keyboardSelection, !controls.contains(selection) {
                 presentation.keyboardSelection = .layout
@@ -141,27 +146,17 @@ struct OverflowPanelView: View {
         .onChange(of: layout) { _, _ in onResize(nil) }
     }
 
+    private func updateFocus() {
+        nativeFocus = presentation.showsKeyboardFocus ? presentation.keyboardSelection : nil
+    }
+
     @ViewBuilder private func focusRing(_ control: OverflowPanelControl) -> some View {
-        if presentation.keyboardSelection == control {
-            RoundedRectangle(cornerRadius: 7)
+        if presentation.showsKeyboardFocus && presentation.keyboardSelection == control {
+            Capsule()
                 .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
                 .padding(1)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-        }
-    }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 12, style: .continuous) }
-
-    @ViewBuilder private func surface(width: CGFloat) -> some View {
-        if reduceTransparency || contrast == .increased {
-            content(width: width).background(Color(nsColor: .windowBackgroundColor), in: shape)
-                .overlay { shape.strokeBorder(Color(nsColor: .labelColor).opacity(contrast == .increased ? 0.7 : 0.25)) }
-        } else if #available(macOS 26, *) {
-            content(width: width).glassEffect(.regular, in: shape)
-        } else {
-            content(width: width).background(.regularMaterial, in: shape)
-                .overlay { shape.strokeBorder(Color(nsColor: .separatorColor)) }
         }
     }
 
@@ -183,7 +178,7 @@ struct OverflowPanelView: View {
                         .frame(maxWidth: .infinity, minHeight: layout.slot)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(SecondRowButtonStyle())
                     .focused($nativeFocus, equals: .layout)
                     .focusEffectDisabled()
                     .overlay { focusRing(.layout) }
@@ -194,7 +189,7 @@ struct OverflowPanelView: View {
                 } else {
                     iconButtons.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Divider().frame(height: 16).padding(.horizontal, 5)
+                Divider().frame(width: OverflowPanelLayout.dividerWidth, height: 18)
                 if !items.isEmpty {
                     accessory("Edit Layout…", symbol: "slider.horizontal.3", control: .layout, action: showLayout)
                 }
@@ -204,8 +199,8 @@ struct OverflowPanelView: View {
                     accessory("Close", symbol: "xmark", control: .close, action: onClose)
                 }
             }
-            .padding(.horizontal, 4)
-            .frame(height: layout.rowHeight - 4 + layout.scrollbarHeight(at: width))
+            .padding(.horizontal, OverflowPanelLayout.endPadding)
+            .frame(height: layout.rowHeight - 2 * OverflowPanelLayout.glassInset + layout.scrollbarHeight(at: width))
 
             if let feedback = presentation.feedback {
                 Divider()
@@ -250,12 +245,12 @@ struct OverflowPanelView: View {
     private func accessory(_ title: String, symbol: String, control: OverflowPanelControl, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body)
-                .foregroundStyle(.primary)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.primary.opacity(0.8))
                 .frame(width: layout.slot, height: layout.slot)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(SecondRowButtonStyle())
         .focused($nativeFocus, equals: control)
         .focusEffectDisabled()
         .overlay { focusRing(control) }

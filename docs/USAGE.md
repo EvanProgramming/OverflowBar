@@ -1,22 +1,36 @@
 # Using OverflowBar
 
-The redesigned source build opens setup on first launch. After you finish or choose **Set Up Later**, launching OverflowBar from Applications opens **Menu Bar Layout**. Opening at login then runs it in the background. The published v1.5.1 release has its layout controls in **Settings → Menu Bar**.
+This guide covers the [source build](DEVELOPMENT.md). For the published v1.5.1 release, use **Settings → Menu Bar** to edit the layout.
+
+## First launch
+
+Click the illustrated menu bar in **OverflowBar Setup** to try opening and closing the second row. The example uses sample icons and leaves your menu bar alone.
+
+<p><img src="assets/setup-example.png" width="536" alt="OverflowBar Setup with a sample second row above the required Accessibility and optional Live Icon Previews controls"></p>
+
+1. Click **Enable…** beside **Accessibility**. In System Settings, turn on OverflowBar. Use **⌘Tab** to return to setup.
+2. On macOS 15 and 26, you can also enable **Live Icon Previews**. The [Screen Recording permission](PERMISSIONS.md#screen--system-audio-recording) is optional.
+3. When macOS confirms Accessibility access, click **Continue** to open **Menu Bar Layout**. Closing required setup quits OverflowBar without changing your layout.
+
+After setup, opening OverflowBar from Applications opens the editor. At login it runs in the background. If Accessibility access is lost, OverflowBar pauses and asks you to restore access.
 
 ## Arrange the second row
 
-1. On first launch, try the Music checkbox to see where the second row opens, then choose your icons. **Set Up Later** leaves your layout as it is.
-2. For later changes, secondary-click the OverflowBar symbol in the menu bar and choose **Edit Layout…**. Drag an icon between **Menu Bar** and **Second Row**, or use its **Location** menu in the table. You can also select a movable item with the arrow keys and press Return to change its location. The preview shows your draft.
-3. Enable hiding if you want the original icons tucked away while OverflowBar runs. Grant Accessibility when prompted. **Apply** saves the draft and **Discard** returns to the saved layout. The editor shows progress and reports any issue arranging the icons.
-4. On macOS 15 and 26, each eligible icon has its own destination. Optional Screen Recording adds live previews. On macOS 27, one choice affects all icons that share an app’s visibility switch. The second row uses application artwork and still opens individual controls.
+1. In the editor, click an icon in the preview or drag it between **Menu Bar** and **Second Row**. You can also use its **Second Row** checkbox or select it with the arrow keys and press Return.
+2. Adding the first icon to an empty row selects **Hide originals in the menu bar**. Clear that checkbox if you want to keep the original icons visible too.
+3. Choose **Apply** (⌘Return) or **Discard**. The real menu bar only changes when you apply the draft. To make more changes later, right-click the OverflowBar symbol and choose **Edit Layout…**.
 
-![Trying the Music checkbox during OverflowBar Setup](assets/setup-example.png)
+<p><img src="assets/layout-preview.png" width="540" alt="Music and Shortcuts selected in the layout editor, with Mail still in the menu bar"></p>
+
+On macOS 15 and 26, each eligible icon has its own destination. In the macOS 27 preview, each choice covers all the icons for one app. You can still open the controls individually.
 
 ## Open an icon
 
 Click the two-row OverflowBar symbol. Click an icon to open its original menu, popover, or action. Use the arrow keys to move, Return to open, Shift-Return or secondary click for an alternate action, and Escape to dismiss. Longer rows scroll horizontally. On supported macOS 27 touch displays, tap to open or touch and hold for a secondary action.
 
-<p><img src="assets/layout-preview.png" width="540" alt="Sample configuration in the Menu Bar Layout editor"></p>
-<p><img src="assets/second-row-redesign.png" width="180" alt="The second row before choosing icons"></p>
+<p><img src="assets/second-row-redesign.png" width="440" alt="The Liquid Glass second row over a sample desktop with five icons, Edit Layout, and Settings"></p>
+
+The row uses Liquid Glass on macOS 26 and later and a translucent material on macOS 15. Reduce Transparency and Increase Contrast give it an opaque background. Reduce Motion turns off the reveal animation.
 
 ## Preferences and recovery
 

@@ -71,9 +71,6 @@ final class StatusBarController: NSObject {
             self.updateDivider()
             if !self.store.usesAppHiding && !self.controlWindowsExist { self.recoverControls() }
             self.publishStatusItemWindowIDs()
-            if ProcessInfo.processInfo.arguments.contains("--show-panel"), let button = self.statusItem.button {
-                self.panelController.show(relativeTo: button)
-            }
         }
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.updateHoverReveal() }
@@ -150,8 +147,14 @@ final class StatusBarController: NSObject {
         store.prepareForTermination(completion: completion)
     }
 
+    func pauseForSetup() {
+        panelController.close()
+        store.pauseForSetup()
+        dividerItem?.length = MenuBarGroupGeometry.compactDividerLength
+    }
+
     @objc private func showControlMenu() {
-        guard let button = statusItem.button else { return }
+        guard store.hasMenuBarAccess(), let button = statusItem.button else { return }
         panelController.close()
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -182,6 +185,7 @@ final class StatusBarController: NSObject {
     func showPanel() { if let button = statusItem.button { panelController.show(relativeTo: button) } }
 
     @objc private func togglePanel() {
+        guard store.hasMenuBarAccess() else { return }
         let event = NSApp.currentEvent
         switch StatusItemClick(modifiers: event?.modifierFlags ?? [], secondaryButton: event?.type == .rightMouseUp) {
         case .revealOriginals:
@@ -262,6 +266,7 @@ final class StatusBarController: NSObject {
 @available(macOS 27.0, *)
 extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+        guard store.hasMenuBarAccess() else { session.cancel(); return }
         switch StatusItemClick(modifiers: NSEvent.modifierFlags) {
         case .revealOriginals:
             store.revealOriginals()

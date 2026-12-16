@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 final class LayoutWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation {
-    private static let defaultContentSize = NSSize(width: 670, height: 510)
+    private static let defaultContentSize = NSSize(width: 620, height: 430)
     private static let openRowID = NSToolbarItem.Identifier("OpenSecondRow")
     private static let refreshID = NSToolbarItem.Identifier("RefreshMenuBarItems")
     private static let actionsID = NSToolbarItem.Identifier("LayoutActions")
@@ -76,6 +76,7 @@ final class LayoutWindowController: NSWindowController, NSToolbarDelegate, NSMen
             item = NSToolbarItem(itemIdentifier: id)
             item.label = "Open Second Row"
             item.image = StatusBarController.controlMark(open: true)
+            item.image?.accessibilityDescription = item.label
             item.action = #selector(openSecondRow)
         case Self.refreshID:
             item = NSToolbarItem(itemIdentifier: id)

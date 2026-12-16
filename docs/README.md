@@ -27,6 +27,8 @@
 
 ## Visual assets
 
-The app icon at ../assets/overflowbar-icon.png is the current OverflowBar brand asset. The open and closed second-row captures in assets/ were supplied for this update; their app and macOS versions have not been independently verified. Before adding further screenshots or demonstrations, record app and macOS versions and inspect for private menu-bar or screen content.
+The [app icon](../assets/overflowbar-icon.png) is the current OverflowBar brand asset. The [setup, editor, and second row examples](USAGE.md) show the development views on macOS 26.4 with sample icons. The source build still carries version 1.5.1 (20). The published 1.5.1 DMG has the earlier interface.
+
+The older `second-row-open.png` and `second-row-closed.png` captures have unverified app and macOS versions. Before adding screenshots, record both versions and check for private menu bar or screen content.
 
 Each guide links to related guides at its end. Release validation records remain historical evidence; they are not substitutes for testing a different macOS version or machine.
