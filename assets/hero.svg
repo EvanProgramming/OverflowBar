@@ -1,88 +1,124 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 400" width="100%" role="img" aria-label="OverflowBar hero: a macOS menu bar with a fluid second row beneath it">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="460" viewBox="0 0 1440 460" role="img" aria-labelledby="title desc">
+  <title id="title">OverflowBar</title>
+  <desc id="desc">A second row for your Mac menu bar. A row of icons unfolds over a blue mountain landscape.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0C0C0F"/>
-      <stop offset="1" stop-color="#18181C"/>
+    <clipPath id="frame"><rect width="1440" height="460" rx="32"/></clipPath>
+    <linearGradient id="sky" x2=".92" y2=".4">
+      <stop stop-color="#0c1d69"/>
+      <stop offset=".55" stop-color="#2452c8"/>
+      <stop offset="1" stop-color="#718cf4"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0" r="0.75">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    <radialGradient id="dawn" cx=".84" cy=".87" r=".68" gradientTransform="translate(0 -.6525) scale(1 1.75)">
+      <stop stop-color="#ffe4be"/>
+      <stop offset=".22" stop-color="#ffb0a5"/>
+      <stop offset=".43" stop-color="#cf9cde"/>
+      <stop offset=".72" stop-color="#7088ee" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#4664ef" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="menubar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.09"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    <linearGradient id="far" x2="1" y2="0">
+      <stop stop-color="#4a62d4"/>
+      <stop offset=".6" stop-color="#888bef"/>
+      <stop offset="1" stop-color="#fda4ac"/>
     </linearGradient>
-    <linearGradient id="capsule" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#E3E3E9"/>
+    <linearGradient id="ridge" x1="0" y1="1" x2="1" y2=".1">
+      <stop stop-color="#172d98"/>
+      <stop offset=".55" stop-color="#4565df"/>
+      <stop offset="1" stop-color="#9684ed"/>
     </linearGradient>
+    <linearGradient id="slope" x1="0" y1="0" x2=".86" y2="1">
+      <stop stop-color="#437cfc"/>
+      <stop offset=".6" stop-color="#2349c1"/>
+      <stop offset="1" stop-color="#112c91"/>
+    </linearGradient>
+    <linearGradient id="near" x1=".3" y1="1" x2="1" y2=".25">
+      <stop stop-color="#081753"/>
+      <stop offset=".68" stop-color="#142e8c"/>
+      <stop offset="1" stop-color="#2d52c6"/>
+    </linearGradient>
+    <linearGradient id="tile" x2=".2" y2="1">
+      <stop stop-color="#497aff"/>
+      <stop offset="1" stop-color="#192f9f"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".2" y2="1">
+      <stop stop-color="#fff" stop-opacity=".96"/>
+      <stop offset="1" stop-color="#f3f5ff" stop-opacity=".83"/>
+    </linearGradient>
+    <filter id="shadow" x="-.3" y="-.8" width="1.6" height="3">
+      <feDropShadow dy="12" stdDeviation="13" flood-color="#0d155e" flood-opacity=".28"/>
+      <feDropShadow dy="2" stdDeviation="2" flood-color="#101846" flood-opacity=".14"/>
+    </filter>
+    <g id="rows">
+      <rect x="0" y="1" width="18" height="8" rx="4"/>
+      <rect x="22" width="10" height="10" rx="3"/>
+      <rect y="15" width="32" height="8" rx="4"/>
+    </g>
   </defs>
 
-  <!-- background -->
-  <rect width="1600" height="400" rx="28" fill="url(#bg)"/>
-  <ellipse cx="800" cy="40" rx="720" ry="300" fill="url(#glow)"/>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0H1440V460H0z"/>
+    <path fill="url(#dawn)" d="M0 0H1440V460H0z"/>
+    <circle cx="1252" cy="331" r="51" fill="#fff5db"/>
+    <path fill="url(#far)" d="M530 386C691 383 756 311 813 316S882 338 932 325S1030 275 1076 283S1179 341 1236 339S1331 299 1440 294V460H530Z"/>
+    <path fill="url(#ridge)" d="M0 304C158 265 273 338 396 347S612 288 713 298S845 376 960 366S1083 311 1134 316S1220 357 1289 354S1389 318 1440 302V460H0Z"/>
+    <path fill="url(#slope)" d="M0 334C134 276 264 309 392 349S551 389 663 354S771 329 854 364S1049 414 1158 366S1344 237 1440 254V460H0Z"/>
+    <path fill="url(#near)" d="M0 319C129 320 205 394 326 383S491 339 586 369S707 447 869 410S1034 356 1131 379S1326 353 1440 296V460H0Z"/>
+    <path fill="#0a1959" opacity=".85" d="M0 393C184 351 196 450 377 409S670 470 831 445S1098 397 1181 415S1352 375 1440 366V460H0Z"/>
 
-  <!-- menu bar -->
-  <rect x="240" y="64" width="1120" height="72" rx="36" fill="url(#menubar)" stroke="#FFFFFF" stroke-opacity="0.10"/>
+    <!-- The two rails and moving tile from the application icon. -->
+    <g transform="translate(85 108)" filter="url(#shadow)">
+      <rect x="1" y="1" width="110" height="110" rx="29" fill="url(#tile)" stroke="#b8d6ff" stroke-opacity=".6" stroke-width="2"/>
+      <rect x="23" y="34" width="40" height="16" rx="8" fill="#f3f7ff"/>
+      <rect x="23" y="60" width="67" height="16" rx="8" fill="#96b9ff"/>
+      <rect x="68" y="40" width="22" height="22" rx="6.8" transform="rotate(10 79 51)" fill="white"/>
+      <circle cx="79" cy="51" r="3.3" fill="#274fc7"/>
+    </g>
+    <g fill="white" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif">
+      <text x="222" y="191" font-size="82" font-weight="700" letter-spacing="-1.8">OverflowBar</text>
+      <text x="89" y="270" font-size="35" font-weight="500" letter-spacing="-.8">A second row for your Mac menu bar.</text>
+    </g>
 
-  <!-- menu bar glyphs (right side) -->
-  <g stroke="#AEB0BA" stroke-width="2.6" fill="none" stroke-linecap="round">
-    <circle cx="1184" cy="100" r="8.5"/>
-    <line x1="1190.5" y1="106.5" x2="1198" y2="114"/>
-    <path d="M1208 98 Q1228 84 1248 98"/>
-    <path d="M1216 104 Q1228 94 1240 104"/>
-  </g>
-  <circle cx="1228" cy="112" r="2.2" fill="#AEB0BA" stroke="none"/>
-  <rect x="1266" y="92" width="22" height="14" rx="4" fill="none" stroke="#AEB0BA" stroke-width="2.6"/>
-  <rect x="1288" y="96" width="3" height="6" rx="1.5" fill="#AEB0BA"/>
-
-  <!-- indicator dot -->
-  <circle cx="340" cy="100" r="5" fill="#FFFFFF"/>
-  <circle cx="340" cy="100" r="1.8" fill="#17171A"/>
-
-  <!-- overflow arrows -->
-  <g stroke="#D0D0D8" stroke-width="2.5" stroke-linecap="round" fill="#D0D0D8">
-    <line x1="644" y1="152" x2="644" y2="200"/>
-    <path d="M644 208 L638 198 L650 198 Z"/>
-    <line x1="800" y1="152" x2="800" y2="200"/>
-    <path d="M800 208 L794 198 L806 198 Z"/>
-    <line x1="956" y1="152" x2="956" y2="200"/>
-    <path d="M956 208 L950 198 L962 198 Z"/>
-  </g>
-
-  <!-- second row capsule -->
-  <rect x="570" y="216" width="460" height="96" rx="48" fill="url(#capsule)" stroke="#FFFFFF" stroke-opacity="0.55"/>
-
-  <!-- icon 1: app grid -->
-  <rect x="618" y="238" width="52" height="52" rx="14" fill="#17171A"/>
-  <g fill="#E4E4EA">
-    <rect x="637" y="258" width="6" height="6" rx="1.5"/>
-    <rect x="646" y="258" width="6" height="6" rx="1.5"/>
-    <rect x="637" y="267" width="6" height="6" rx="1.5"/>
-    <rect x="646" y="267" width="6" height="6" rx="1.5"/>
-  </g>
-
-  <!-- icon 2: close / X -->
-  <rect x="696" y="238" width="52" height="52" rx="14" fill="#17171A"/>
-  <g stroke="#E4E4EA" stroke-width="3" stroke-linecap="round">
-    <line x1="710" y1="252" x2="734" y2="276"/>
-    <line x1="734" y1="252" x2="710" y2="276"/>
-  </g>
-
-  <!-- icon 3: activity -->
-  <rect x="774" y="238" width="52" height="52" rx="14" fill="#17171A"/>
-  <polyline points="788,264 796,264 802,254 808,274 814,264 820,264" fill="none" stroke="#E4E4EA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- icon 4: pen -->
-  <rect x="852" y="238" width="52" height="52" rx="14" fill="#17171A"/>
-  <line x1="866" y1="276" x2="890" y2="252" stroke="#E4E4EA" stroke-width="3" stroke-linecap="round"/>
-  <path d="M890 252 L883 256 L887 260 Z" fill="#E4E4EA"/>
-
-  <!-- icon 5: monitor -->
-  <rect x="930" y="238" width="52" height="52" rx="14" fill="#17171A"/>
-  <g stroke="#E4E4EA" stroke-width="3" stroke-linecap="round">
-    <rect x="946" y="257" width="20" height="13" rx="3" fill="none"/>
-    <line x1="956" y1="270" x2="956" y2="277"/>
-    <line x1="949" y1="278" x2="963" y2="278"/>
+    <!-- An enlarged illustration of the menu bar and open second row. -->
+    <g transform="translate(821 92)">
+      <rect width="520" height="78" rx="24" fill="#132562" fill-opacity=".83" stroke="#fff" stroke-opacity=".36" stroke-width="1.5" filter="url(#shadow)"/>
+      <rect x="28" y="10" width="66" height="58" rx="16" fill="white" fill-opacity=".22"/>
+      <use href="#rows" x="45" y="28" fill="#fff"/>
+      <g stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M132 33q17-15 34 0m-28 7q11-10 22 0m-15 7q4-4 8 0"/>
+        <circle cx="149" cy="52" r="2" fill="white" stroke="none"/>
+        <rect x="205" y="29" width="40" height="21" rx="6" stroke-width="2.5"/>
+        <rect x="209" y="33" width="30" height="13" rx="2.8" fill="white" stroke="none"/>
+        <path d="M250 37v5" stroke-width="3"/>
+        <circle cx="303" cy="37" r="12"/>
+        <path d="m312 46 8 8"/>
+        <rect x="361" y="26" width="31" height="11" rx="5.5" stroke-width="2.8"/>
+        <rect x="361" y="43" width="31" height="11" rx="5.5" stroke-width="2.8"/>
+        <circle cx="368" cy="31.5" r="3.6" stroke="none" fill="white"/>
+        <circle cx="385" cy="48.5" r="3.6" stroke="none" fill="white"/>
+      </g>
+      <text x="429" y="50" fill="white" font-size="30" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-weight="600">9:41</text>
+    </g>
+    <g transform="translate(740 188)">
+      <rect width="418" height="92" rx="28" fill="url(#glass)" stroke="#fff" stroke-opacity=".85" stroke-width="2" filter="url(#shadow)"/>
+      <g stroke="#172340" stroke-width="3.8" fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M40 55h25a9 9 0 0 0 0-18 13 13 0 0 0-25 2 8 8 0 0 0 0 16Z"/>
+        <rect x="101" y="33" width="37" height="26" rx="5"/>
+        <path d="m103 36 16.5 12L136 36"/>
+        <path d="M184 51V34l24-5v21"/>
+        <path d="m184 40 24-5" stroke-width="5"/>
+        <g stroke="none" fill="#172340">
+          <ellipse cx="179" cy="55" rx="7" ry="5.5" transform="rotate(-20 179 55)"/>
+          <ellipse cx="203" cy="51" rx="7" ry="5.5" transform="rotate(-20 203 51)"/>
+        </g>
+        <path d="M245 26v40" stroke-width="1.8" stroke-opacity=".23"/>
+        <path d="M279 36h31m-31 19h31"/>
+        <circle cx="289" cy="36" r="5" fill="#f7f7ff"/>
+        <circle cx="301" cy="55" r="5" fill="#f7f7ff"/>
+        <g transform="translate(366 46)" stroke-width="3.3">
+          <path d="m-4-17 1-3h6l1 3 1 3 4 2 5-2 4 6-4 4v7l4 4-4 6-5-2-4 2-2 6h-6l-2-6-4-2-5 2-4-6 4-4v-7l-4-4 4-6 5 2 4-2Z"/>
+          <circle r="6.5"/>
+        </g>
+      </g>
+      <path d="M135 52v43l11-10 8 17 8-4-8-17 15-1Z" fill="#101523" stroke="white" stroke-width="3.4" stroke-linejoin="round"/>
+    </g>
   </g>
 </svg>

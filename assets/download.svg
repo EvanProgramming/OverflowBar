@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 44" width="220" height="44" role="img" aria-label="Download for macOS">
+  <rect width="220" height="44" rx="22" fill="#2355d5"/>
+  <g stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M28 13v12m-5-5 5 5 5-5M20 25v3q0 2 2 2h12q2 0 2-2v-3"/>
+  </g>
+  <text x="123" y="27.5" text-anchor="middle" fill="#fff" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="600">Download for macOS</text>
+</svg>
