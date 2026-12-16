@@ -2,16 +2,29 @@ import XCTest
 @testable import OverflowBar
 
 final class OnboardingFlowTests: XCTestCase {
-    func testFlowMovesForwardAndBackAcrossThreeSteps() {
+    func testSelectingItemsOnlyShowsPermissionWhenApplying() {
         var flow = OnboardingFlowState(selectedIDs: [])
-
         XCTAssertEqual(flow.step, .welcome)
-        flow.advance()
-        XCTAssertEqual(flow.step, .permissions)
-        flow.advance()
+
+        flow.chooseItems()
+        flow.setSelected("music", selected: true)
         XCTAssertEqual(flow.step, .chooseIcons)
+        XCTAssertNil(flow.apply(accessibilityGranted: false))
+        XCTAssertEqual(flow.step, .accessibility)
+
         flow.goBack()
-        XCTAssertEqual(flow.step, .permissions)
+        XCTAssertEqual(flow.step, .chooseIcons)
+        XCTAssertEqual(flow.selectedIDs, ["music"])
+        flow.goBack()
+        XCTAssertEqual(flow.step, .welcome)
+    }
+
+    func testReturningFromSystemSettingsRequiresAnExplicitApply() {
+        var flow = OnboardingFlowState(selectedIDs: ["music"])
+        flow.chooseItems()
+        XCTAssertNil(flow.apply(accessibilityGranted: false))
+        XCTAssertEqual(flow.step, .accessibility)
+        XCTAssertEqual(flow.apply(accessibilityGranted: true), .finish(selectedIDs: ["music"], hideSelectedIcons: true))
     }
 
     func testDraftRetainsExistingOrderAndAddsNewSelection() {
@@ -20,21 +33,20 @@ final class OnboardingFlowTests: XCTestCase {
         flow.setSelected("second", selected: false)
 
         XCTAssertEqual(flow.selectedIDs, ["first", "third"])
-        XCTAssertEqual(flow.completion(accessibilityGranted: true), .finish(selectedIDs: ["first", "third"], hideSelectedIcons: true))
+        XCTAssertEqual(flow.apply(accessibilityGranted: true), .finish(selectedIDs: ["first", "third"], hideSelectedIcons: true))
     }
 
     func testExistingSelectionCannotBeFinishedWithoutAccessibility() {
-        let flow = OnboardingFlowState(selectedIDs: ["previously-hidden"])
+        var flow = OnboardingFlowState(selectedIDs: ["previously-hidden"])
 
-        XCTAssertNil(flow.completion(accessibilityGranted: false))
-        XCTAssertEqual(flow.setUpLater(), .setUpLater)
+        XCTAssertNil(flow.apply(accessibilityGranted: false))
         XCTAssertEqual(flow.selectedIDs, ["previously-hidden"])
     }
 
     func testNoSelectionCanFinishWithoutHidingIcons() {
-        let flow = OnboardingFlowState(selectedIDs: [])
+        var flow = OnboardingFlowState(selectedIDs: [])
 
-        XCTAssertEqual(flow.completion(accessibilityGranted: false), .finish(selectedIDs: [], hideSelectedIcons: false))
+        XCTAssertEqual(flow.apply(accessibilityGranted: false), .finish(selectedIDs: [], hideSelectedIcons: false))
     }
 
     @MainActor

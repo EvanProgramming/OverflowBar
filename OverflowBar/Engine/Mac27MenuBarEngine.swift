@@ -227,7 +227,7 @@ import ApplicationServices
                         self.visibility?(!self.journal.pending.isEmpty)
                         self.message?("The original stayed accessible. Use Retry Hiding to hide it again.")
                     } catch {
-                        self.message?("The app’s switch needs recovery. Use Restore Originals in OverflowBar Settings.")
+                        self.message?("The app’s switch needs recovery. In Menu Bar Layout, choose Layout Actions → Restore Originals.")
                     }
                 }
             }

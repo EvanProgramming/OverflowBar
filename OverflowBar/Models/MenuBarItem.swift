@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Combine
 
 enum MenuBarSystemItemClassifier {
     static func isGenericControlCenterItem(_ title: String, owner: String? = nil) -> Bool {
@@ -62,7 +63,7 @@ enum MenuBarSystemItemClassifier {
 }
 
 /// Accessibility-backed description of one right-side menu bar control.
-final class MenuBarItem: Identifiable {
+final class MenuBarItem: ObservableObject, Identifiable {
     let id: String
     var title: String
     var ownerName: String
@@ -74,7 +75,7 @@ final class MenuBarItem: Identifiable {
     let windowID: CGWindowID?
     let ownerPID: pid_t?
     var isProtectedSystemItem: Bool
-    var iconImage: NSImage?
+    @Published var iconImage: NSImage?
     let applicationIcon: NSImage?
 
     init(id: String, title: String, ownerName: String, bundleIdentifier: String?, frame: CGRect, axElement: AXUIElement?, iconImage: NSImage? = nil, applicationIcon: NSImage? = nil, supportsPressAction: Bool, windowID: CGWindowID? = nil, ownerPID: pid_t? = nil, isProtectedSystemItem: Bool = false) {
@@ -125,11 +126,14 @@ final class MenuBarItem: Identifiable {
     }
 
     var fallbackSymbolName: String {
-        let value = title.lowercased()
+        let value = title.lowercased().filter(\.isLetter)
+        if value.contains("screenrecording") { return "record.circle" }
+        if value.contains("controlcenter") { return "switch.2" }
+        if value.contains("bluetooth") { return "antenna.radiowaves.left.and.right" }
+        if value == "siri" { return "waveform.circle" }
         if value.contains("audio") || value.contains("sound") { return "speaker.wave.2.fill" }
         if value.contains("battery") { return "battery.75percent" }
         if value.contains("wifi") { return "wifi" }
-        if value.contains("screen recording") || value.contains("screenrecording") { return "record.circle" }
         if value.contains("vpn") { return "lock.shield.fill" }
         if value.contains("clock") { return "clock.fill" }
         if value.contains("amphetamine") { return "bolt.fill" }

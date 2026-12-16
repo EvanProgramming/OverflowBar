@@ -4,23 +4,25 @@
 
 The community build is ad-hoc signed and not notarized. Download it from the [official releases](https://github.com/EvanProgramming/OverflowBar/releases/latest). If Gatekeeper blocks it, follow Apple's [Open Anyway instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) for an app you trust.
 
-## The arrow or second row is missing
+## The OverflowBar symbol or second row is missing
 
-Refresh **Menu Bar Icons** in Settings. If the native arrow remains unavailable, choose **Settings → More → Reset Icon Selection** to restore the menu-bar icons. Some macOS Tahoe installations retain ownership references in Control Center's protected state; this is a system issue, not a state to repair by repeatedly resetting Control Center.
+Open **Edit Layout…** and refresh the icon list. If the symbol remains unavailable, reopen the app from Applications and choose **Layout Actions → Reset Icon Selection…** to restore the menu-bar icons. Some macOS Tahoe installations retain ownership references in Control Center's protected state; this is a system issue, not a state to repair by repeatedly resetting Control Center.
 
 Do not edit protected Control Center preferences, change the app's bundle identifier, or repeatedly attempt to recreate controls. OverflowBar makes one bounded recovery attempt and leaves icons accessible when it cannot verify the result. Include the macOS and OverflowBar versions in a report.
 
+On a Mac with a camera housing, a crowded menu bar can place OverflowBar’s control or divider behind the camera. Make room to the right of the camera, then choose **Layout Actions → Retry Hiding**.
+
 ## No icons appear in the list
 
-Open another application that has a menu-bar status item, then choose **Refresh Icons**. Protected system controls are excluded. Items the app cannot identify safely are not offered for selection.
+If the editor shows **Menu Bar Access**, choose **Enable Accessibility…**. If you already requested access, choose **Open System Settings…** and turn on OverflowBar. Once access is granted, open an app with a menu bar icon and choose **Refresh Icons**. Expand **Other Icons** to see protected controls marked **Managed by macOS** and unidentified items marked **Unavailable**.
 
 ## Preview images are missing
 
-Screen Recording is optional. Without it, OverflowBar displays available application icons. For genuine previews, enable **Screen & System Audio Recording** for OverflowBar in System Settings. For setup steps and local-build recovery, see [Permissions](PERMISSIONS.md).
+On macOS 27, the second row uses application artwork. On macOS 15 and 26, Screen Recording is optional and the app can use available application icons. For genuine previews, enable **Screen & System Audio Recording** for OverflowBar in System Settings. For setup steps and local-build recovery, see [Permissions](PERMISSIONS.md).
 
 ## A click does not open the expected menu
 
-Refresh the icon list and try again. If OverflowBar cannot verify the source control or its menu, it leaves the item available rather than guessing. Choose **Cancel** to stop an active layout operation; choose **Reset Icon Selection** to restore the group.
+Refresh the icon list and try again. If OverflowBar can’t confirm that the control opened, follow the message to open the original in the menu bar. **Cancel** stops an active layout operation. On macOS 27, use **Restore Originals** to undo visibility changes already made.
 
 ## An ad-hoc update appears to lose its permission
 
@@ -28,15 +30,15 @@ macOS can retain a grant for an older local app signature. Follow [After replaci
 
 ## OverflowBar does not hide icons on macOS 27 or later
 
-The v1.5 release leaves icons in the menu bar on macOS 27. In the [source preview](../RELEASE_NOTES_MACOS27.md), select apps in OverflowBar’s Menu Bar settings, turn on **Hide selected apps while OverflowBar runs**, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
+The v1.5 release leaves icons in the menu bar on macOS 27. In the [source preview](../RELEASE_NOTES_MACOS27.md), choose **Edit Layout…**, assign the apps to the second row, enable hiding, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
 
 ## Frequently asked questions
 
-**Does OverflowBar need Screen Recording to hide icons?** No. Accessibility enables native arrangement and activation; Screen Recording adds live previews.
+**Does OverflowBar need Screen Recording to hide icons?** No. Accessibility lets OverflowBar arrange and open supported items. Screen Recording adds optional live previews on macOS 15 and 26.
 
 **Does OverflowBar upload icon previews?** No. Preview captures and layout selections remain local. Sparkle contacts its configured release feed to check for signed updates. See [Privacy](../PRIVACY.md).
 
-**How do I restore every icon?** In Settings, choose **More → Reset Icon Selection** and confirm **Reset Icon Selection**. Quitting also shows the icons without clearing your saved selection.
+**How do I restore every icon?** In the layout editor, choose **Layout Actions → Reset Icon Selection…** and confirm **Reset Icon Selection**. Quitting also shows the icons without clearing your saved selection.
 
 **Will an in-app update downgrade my version?** No. Sparkle does not automatically downgrade. The previous stable [v1.0.19 release](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.0.19) remains available for manual rollback.
 

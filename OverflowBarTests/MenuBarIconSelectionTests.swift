@@ -2,25 +2,33 @@ import XCTest
 @testable import OverflowBar
 
 final class MenuBarIconSelectionTests: XCTestCase {
-    func testSelectionListOmitsProtectedSystemItems() {
-        let systemItems = [
+    func testSelectionInventoryExcludesProtectedItemsAndPreservesMenuBarOrder() {
+        let input = [
             item(id: "clock", title: "Clock", protected: true),
-            item(id: "control-center", title: "Control Center", protected: true)
+            item(id: "sync", title: "Sync", protected: false),
+            item(id: "activity", title: "Activity", protected: false)
         ]
-        let appItem = item(id: "app", title: "App", protected: false)
-        let list = MenuBarIconSelectionList(
-            items: [systemItems[0], appItem, systemItems[1]],
-            selectedIDs: [],
-            allowsSelection: true,
-            onRefresh: {},
-            onSelectionChange: { _, _ in }
-        )
+        let choices = LayoutChoice.choices(from: input, usesAppHiding: false)
 
-        XCTAssertEqual(list.selectableItems.map(\.id), ["app"])
+        XCTAssertEqual(choices.map(\.id), ["sync", "activity"])
+        XCTAssertEqual(choices.map(\.iconCount), [1, 1])
+    }
+
+    func testApplicationHasOneDestinationWhenItProvidesMultipleIcons() {
+        let input = [
+            item(id: "sync", title: "Sync", protected: false),
+            item(id: "clock", title: "Clock", protected: true),
+            item(id: "activity", title: "Activity", protected: false)
+        ]
+        let choices = LayoutChoice.choices(from: input, usesAppHiding: true)
+
+        XCTAssertEqual(choices.map(\.id), ["com.example.app"])
+        XCTAssertEqual(choices.first?.iconCount, 2)
+        XCTAssertEqual(choices.first?.item.id, "sync")
     }
 
     private func item(id: String, title: String, protected: Bool) -> MenuBarItem {
-        MenuBarItem(
+        let result = MenuBarItem(
             id: id,
             title: title,
             ownerName: protected ? "Control Center" : "Example App",
@@ -30,5 +38,11 @@ final class MenuBarIconSelectionTests: XCTestCase {
             supportsPressAction: false,
             isProtectedSystemItem: protected
         )
+        result.nativeRecord = EngineItemRecord(
+            persistentID: id, title: title, bundleIdentifier: result.bundleIdentifier,
+            sourcePID: nil, ownerPID: 1, windowID: 1, frame: .zero, displayID: nil,
+            accessibilityIdentifier: nil, supportsPress: false, isElectron: false, isOwnControl: false
+        )
+        return result
     }
 }

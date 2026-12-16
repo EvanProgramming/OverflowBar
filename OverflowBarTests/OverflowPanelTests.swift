@@ -1,8 +1,121 @@
 import AppKit
+import Carbon
 import XCTest
 @testable import OverflowBar
 
 final class OverflowPanelTests: XCTestCase {
+    func testEmptyPanelFitsOneLabeledActionAndItsSettingsButton() {
+        let empty = OverflowPanelLayout(itemWidths: [], touchSized: false, hasFeedback: false)
+        let width = empty.width(available: 1280)
+        let titleWidth = (empty.emptyActionTitle as NSString).size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .body)]).width
+        XCTAssertGreaterThan(width, titleWidth + empty.slot + 32)
+        XCTAssertLessThan(width, 200)
+        XCTAssertFalse(empty.scrolls(at: width))
+        XCTAssertEqual(empty.rowHeight, 40)
+    }
+
+    func testCrowdedPanelStaysWithinItsDisplayAndKeyboardActionsHaveSpace() {
+        let crowded = OverflowPanelLayout(itemWidths: Array(repeating: 44, count: 60), touchSized: true, hasFeedback: false)
+        XCTAssertEqual(crowded.slot, 44)
+        XCTAssertEqual(crowded.width(available: 320), 304)
+        XCTAssertEqual(crowded.width(available: 1920), 720)
+    }
+
+    func testFailureExpandsSingleIconPanelForReadableFeedback() {
+        let normal = OverflowPanelLayout(itemWidths: [32], touchSized: false, hasFeedback: false)
+        let warning = OverflowPanelLayout(itemWidths: [32], touchSized: false, hasFeedback: true)
+        XCTAssertGreaterThan(warning.width(available: 1280), normal.width(available: 1280))
+    }
+
+    @MainActor
+    func testWideCapturedStatusExtraKeepsItsShapeAndControlsShelfOverflow() {
+        let wide = OverflowItemView.artworkSize(imageSize: .init(width: 160, height: 32), captured: true)
+        XCTAssertEqual(wide.width, 84)
+        XCTAssertEqual(wide.width / wide.height, 5, accuracy: 0.0001)
+        let tiny = OverflowItemView.artworkSize(imageSize: .init(width: 14, height: 12), captured: true)
+        XCTAssertEqual(tiny, .init(width: 14, height: 12))
+        let appIcon = OverflowItemView.artworkSize(imageSize: .init(width: 512, height: 512), captured: false)
+        XCTAssertEqual(appIcon, .init(width: 18, height: 18))
+        let rail = OverflowPanelLayout(itemWidths: [wide.width + 8, 32], touchSized: false, hasFeedback: false)
+        XCTAssertFalse(rail.scrolls(at: rail.width(available: 1280)))
+        XCTAssertTrue(rail.scrolls(at: rail.width(available: 180)))
+    }
+
+    @MainActor
+    func testLiveCaptureChangesTheMeasuredLayoutForAnExistingItem() {
+        let item = MenuBarItem(id: "sample", title: "Sample", ownerName: "Sample", bundleIdentifier: nil,
+                               frame: .zero, axElement: nil, supportsPressAction: true)
+        let before = OverflowPanelLayout(items: [item], touchSized: false, hasFeedback: false)
+        item.iconImage = NSImage(size: .init(width: 100, height: 24))
+        let after = OverflowPanelLayout(items: [item], touchSized: false, hasFeedback: false)
+        XCTAssertNotEqual(before, after)
+        XCTAssertGreaterThan(after.width(available: 1280), before.width(available: 1280))
+    }
+
+    @MainActor
+    func testReturnDoesNotActivateAnotherAppIfTheFocusedExtraDisappears() {
+        let state = OverflowPanelPresentationState()
+        state.keyboardSelection = .item("gone")
+        let controls = OverflowPanelControl.ordered(itemIDs: ["other"], includesClose: false)
+        XCTAssertTrue(state.handleKey(key(kVK_Return), controls: controls, rightToLeft: false) { _, _ in
+            XCTFail("A vanished extra must never dispatch the click to a different app")
+        })
+        XCTAssertEqual(state.keyboardSelection, .layout)
+    }
+
+    @MainActor
+    func testFiveIconShelfNavigatesAndOpensSettingsWithoutAFocusedButton() {
+        let panel = OverflowPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let state = OverflowPanelPresentationState()
+        let controls = OverflowPanelControl.ordered(itemIDs: ["a", "b", "c", "d", "e"], includesClose: false)
+        state.keyboardSelection = controls.first
+        var activated: OverflowPanelControl?
+        panel.onShelfKey = { event in
+            state.handleKey(event, controls: controls, rightToLeft: false) { choice, _ in activated = choice }
+        }
+        for _ in 0..<6 {
+            panel.sendEvent(key(kVK_RightArrow, modifiers: [.function, .numericPad]))
+        }
+        XCTAssertEqual(state.keyboardSelection, .settings)
+        panel.sendEvent(key(kVK_Return))
+        XCTAssertEqual(activated, .settings)
+    }
+
+    @MainActor
+    func testShelfKeyboardSecondaryActionAndModifierRouting() {
+        let controls = OverflowPanelControl.ordered(itemIDs: ["a", "b"], includesClose: true)
+        let state = OverflowPanelPresentationState()
+        var activated: OverflowPanelControl?
+        var button: CGMouseButton?
+        func handle(_ event: NSEvent) -> Bool {
+            state.handleKey(event, controls: controls, rightToLeft: true) { activated = $0; button = $1 }
+        }
+        // Hover presentation has no keyboard selection; shortcuts remain with the active app.
+        XCTAssertFalse(handle(key(kVK_Return)))
+        state.keyboardSelection = .item("a")
+        XCTAssertTrue(handle(key(kVK_LeftArrow)))
+        XCTAssertEqual(state.keyboardSelection, .item("b"))
+        XCTAssertTrue(handle(key(kVK_ANSI_KeypadEnter, modifiers: .shift)))
+        XCTAssertEqual(activated, .item("b"))
+        XCTAssertEqual(button, .right)
+        XCTAssertTrue(handle(key(kVK_Return)))
+        XCTAssertEqual(button, .left)
+        XCTAssertFalse(handle(key(kVK_RightArrow, modifiers: [.control, .option])))
+        XCTAssertFalse(handle(key(kVK_Return, modifiers: .command)))
+        XCTAssertFalse(handle(key(kVK_Escape)))
+        XCTAssertTrue(handle(key(kVK_Tab, modifiers: .shift)))
+        XCTAssertEqual(state.keyboardSelection, .item("a"))
+        XCTAssertTrue(handle(key(kVK_Tab, modifiers: .shift)))
+        XCTAssertEqual(state.keyboardSelection, .close)
+    }
+
+    @MainActor
+    private func key(_ code: Int, modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                         windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                         isARepeat: false, keyCode: UInt16(code))!
+    }
+
     @MainActor
     func testExplicitPanelSupportsKeyboardAndEscape() {
         let panel = OverflowPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -12,6 +125,16 @@ final class OverflowPanelTests: XCTestCase {
         panel.onCancel = { cancelled = true }
         panel.cancelOperation(nil)
         XCTAssertTrue(cancelled)
+    }
+}
+
+final class StatusItemClickTests: XCTestCase {
+    func testPrimaryAndModifiedStatusItemClicks() {
+        XCTAssertEqual(StatusItemClick(modifiers: []), .panel)
+        XCTAssertEqual(StatusItemClick(modifiers: .control), .controlMenu)
+        XCTAssertEqual(StatusItemClick(modifiers: [], secondaryButton: true), .controlMenu)
+        XCTAssertEqual(StatusItemClick(modifiers: .option), .revealOriginals)
+        XCTAssertEqual(StatusItemClick(modifiers: [.control, .option]), .revealOriginals)
     }
 }
 

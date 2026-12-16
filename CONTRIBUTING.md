@@ -6,7 +6,7 @@ Menu-bar behavior varies by macOS release, display setup, and source application
 
 Search existing reports and reproduce on the latest release when possible. Include the macOS and OverflowBar versions, Mac and display setup, source app, expected and actual behavior, and exact steps. Remove private menu-bar or screen content from screenshots and logs.
 
-If icons are hidden unexpectedly, use **Settings → More → Reset Icon Selection**. Normal quit also reveals icons while preserving the saved selection.
+If icons are hidden unexpectedly, open **Edit Layout…** from the OverflowBar menu and choose **Layout Actions → Reset Icon Selection…**. In the published v1.5.1 release, use **Settings → More → Reset Icon Selection**. Quitting OverflowBar also reveals icons and preserves your saved selection.
 
 ## Build and test
 

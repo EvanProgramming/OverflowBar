@@ -6,17 +6,22 @@ final class StatusBarController: NSObject {
     private var dividerItem: NSStatusItem?
     private let store: MenuBarItemStore
     private let panelController: OverflowPanelController
+    private let showLayout: () -> Void
     private let showSettings: () -> Void
+    private let showAbout: () -> Void
     private var compactDividerFrame: CGRect?
     private var hoverTimer: Timer?
     private var hoverRevealState = MenuBarHoverRevealState()
     private var screenObserver: NSObjectProtocol?
 
-    init(store: MenuBarItemStore, showSettings: @escaping () -> Void) {
+    init(store: MenuBarItemStore, showLayout: @escaping () -> Void,
+         showSettings: @escaping () -> Void, showAbout: @escaping () -> Void) {
         self.store = store
+        self.showLayout = showLayout
         self.showSettings = showSettings
+        self.showAbout = showAbout
         // Build SwiftUI first so status-host configuration remains contiguous.
-        panelController = OverflowPanelController(store: store, showSettings: showSettings)
+        panelController = OverflowPanelController(store: store, showLayout: showLayout, showSettings: showSettings)
         if !store.usesAppHiding {
             let defaults = UserDefaults.standard
             let controlKey = "NSStatusItem Preferred Position OverflowBarControlItem"
@@ -34,7 +39,7 @@ final class StatusBarController: NSObject {
         }
         statusItem = NSStatusBar.system.statusItem(withLength: max(NSStatusBar.system.thickness, 18))
         statusItem.autosaveName = "OverflowBarControlItem"
-        statusItem.button?.image = Self.symbol("chevron.down", label: "Show OverflowBar")
+        statusItem.button?.image = Self.controlMark(open: false)
         statusItem.button?.setAccessibilityIdentifier("OverflowBarControlItem")
         if !store.usesAppHiding {
             let divider = NSStatusBar.system.statusItem(withLength: MenuBarGroupGeometry.compactDividerLength)
@@ -49,7 +54,8 @@ final class StatusBarController: NSObject {
         store.onShowPanelRequested = { [weak self] in self?.showPanel() }
         store.onLayoutStateChanged = { [weak self] in self?.updateDivider() }
         panelController.onVisibilityChanged = { [weak self] visible in
-            self?.statusItem.button?.image = Self.symbol(visible ? "chevron.up" : "chevron.down", label: visible ? "Hide OverflowBar" : "Show OverflowBar")
+            self?.statusItem.button?.image = Self.controlMark(open: visible)
+            self?.statusItem.button?.setAccessibilityLabel(visible ? "Close OverflowBar" : "Open OverflowBar")
         }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -76,12 +82,13 @@ final class StatusBarController: NSObject {
 
     private func configureControlActions() {
         statusItem.isVisible = true
-        statusItem.button?.setAccessibilityLabel("Show OverflowBar")
+        statusItem.button?.setAccessibilityLabel("Open OverflowBar")
+        statusItem.button?.toolTip = "OverflowBar"
         statusItem.button?.setAccessibilityIdentifier("OverflowBarControlItem")
         #if compiler(>=6.4)
         if #available(macOS 27.0, *), store.usesAppHiding {
             statusItem.expandedInterfaceDelegate = self
-            let contextClick = NSClickGestureRecognizer(target: self, action: #selector(openSettingsFromControl))
+            let contextClick = NSClickGestureRecognizer(target: self, action: #selector(showControlMenu))
             contextClick.buttonMask = 2
             contextClick.allowedTouchTypes = []
             statusItem.button?.addGestureRecognizer(contextClick)
@@ -122,7 +129,7 @@ final class StatusBarController: NSObject {
         }
         statusItem = NSStatusBar.system.statusItem(withLength: 1)
         statusItem.autosaveName = "OverflowBarControlItem"
-        statusItem.button?.image = Self.symbol("chevron.down", label: "Show OverflowBar")
+        statusItem.button?.image = Self.controlMark(open: false)
         statusItem.button?.setAccessibilityIdentifier("OverflowBarControlItem")
         statusItem.length = max(NSStatusBar.system.thickness, 18)
         dividerItem = NSStatusBar.system.statusItem(withLength: 1)
@@ -143,16 +150,49 @@ final class StatusBarController: NSObject {
         store.prepareForTermination(completion: completion)
     }
 
-    @objc private func openSettingsFromControl() { showSettings() }
+    @objc private func showControlMenu() {
+        guard let button = statusItem.button else { return }
+        panelController.close()
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, _ action: Selector, key: String = "", enabled: Bool = true) {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+            item.target = self
+            item.isEnabled = enabled
+        }
+        add("Edit Layout…", #selector(editLayoutFromMenu))
+        add("Settings…", #selector(openSettingsFromMenu), key: ",")
+        menu.addItem(.separator())
+        add("Restore Originals", #selector(restoreFromMenu),
+            enabled: !store.nativeOperationInProgress && (store.groupHidden || store.layoutManagementEnabled || store.hasPendingRestoration))
+        menu.addItem(.separator())
+        add("About OverflowBar", #selector(showAboutFromMenu))
+        add("Quit OverflowBar", #selector(quitFromMenu), key: "q")
+        let anchor = button.overflowBarScreenFrame ?? store.nativeControlFrame("OverflowBarControlItem")
+        let location = anchor.map { NSPoint(x: $0.minX, y: $0.minY) } ?? NSEvent.mouseLocation
+        menu.popUp(positioning: nil, at: location, in: nil)
+    }
+
+    @objc private func editLayoutFromMenu() { showLayout() }
+    @objc private func showAboutFromMenu() { showAbout() }
+    @objc private func openSettingsFromMenu() { showSettings() }
+    @objc private func restoreFromMenu() { store.revealOriginals() }
+    @objc private func quitFromMenu() { NSApp.terminate(nil) }
 
     func showPanel() { if let button = statusItem.button { panelController.show(relativeTo: button) } }
 
     @objc private func togglePanel() {
-        if NSApp.currentEvent?.modifierFlags.contains(.option) == true { store.revealOriginals(); return }
-        if NSApp.currentEvent?.type == .rightMouseUp { showSettings(); return }
-        guard let button = statusItem.button else { return }
-        panelController.toggle(relativeTo: button)
-        if store.preferencesExplanationPending { store.showManualGroupingExplanation() }
+        let event = NSApp.currentEvent
+        switch StatusItemClick(modifiers: event?.modifierFlags ?? [], secondaryButton: event?.type == .rightMouseUp) {
+        case .revealOriginals:
+            store.revealOriginals()
+        case .controlMenu:
+            showControlMenu()
+        case .panel:
+            guard let button = statusItem.button else { return }
+            panelController.toggle(relativeTo: button)
+            if store.preferencesExplanationPending { store.showManualGroupingExplanation() }
+        }
     }
 
     @objc private func toggleGroup() { store.setLayoutManagementEnabled(!store.groupHidden) }
@@ -186,6 +226,26 @@ final class StatusBarController: NSObject {
         panelController.show(relativeTo: button, takeKeyboardFocus: false)
     }
 
+    static func controlMark(open: Bool) -> NSImage {
+        let image = NSImage(size: .init(width: 18, height: 16), flipped: false) { _ in
+            NSColor.black.set()
+            NSBezierPath(roundedRect: .init(x: 1, y: 9, width: 9, height: 4), xRadius: 2, yRadius: 2).fill()
+            NSBezierPath(roundedRect: .init(x: 12, y: 8, width: 5, height: 5), xRadius: 1.5, yRadius: 1.5).fill()
+            let lowerRail = NSBezierPath(roundedRect: .init(x: 1.75, y: 2.75, width: 14.5, height: 3.5),
+                                         xRadius: 1.75, yRadius: 1.75)
+            if open {
+                lowerRail.fill()
+            } else {
+                lowerRail.lineWidth = 1.5
+                lowerRail.stroke()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = open ? "Close OverflowBar" : "Open OverflowBar"
+        return image
+    }
+
     private static func symbol(_ name: String, label: String) -> NSImage? {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: label)
         image?.isTemplate = true
@@ -202,13 +262,16 @@ final class StatusBarController: NSObject {
 @available(macOS 27.0, *)
 extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
-        if NSEvent.modifierFlags.contains(.option) {
+        switch StatusItemClick(modifiers: NSEvent.modifierFlags) {
+        case .revealOriginals:
             store.revealOriginals()
             session.cancel()
-        } else if let button = statusItem.button {
-            panelController.show(relativeTo: button)
-        } else {
+        case .controlMenu:
             session.cancel()
+            showControlMenu()
+        case .panel:
+            guard let button = statusItem.button else { session.cancel(); return }
+            panelController.show(relativeTo: button)
         }
     }
 
@@ -217,6 +280,16 @@ extension StatusBarController: NSStatusItemExpandedInterfaceDelegate {
     }
 }
 #endif
+
+enum StatusItemClick {
+    case panel, controlMenu, revealOriginals
+
+    init(modifiers: NSEvent.ModifierFlags, secondaryButton: Bool = false) {
+        if modifiers.contains(.option) { self = .revealOriginals }
+        else if secondaryButton || modifiers.contains(.control) { self = .controlMenu }
+        else { self = .panel }
+    }
+}
 
 struct MenuBarHoverRevealState {
     private var pointerWasInMenuBar = false
