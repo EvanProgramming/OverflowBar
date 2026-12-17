@@ -67,17 +67,36 @@ struct LayoutPreview: View {
     var onSelectionChange: ((MenuBarItem, Bool) -> Void)? = nil
     @State private var targetedDestination: LayoutDestination?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.menuBarMaterial) private var material
+
     var body: some View {
-        GroupBox {
-            VStack(spacing: 0) {
-                lane(.menuBar)
-                Divider()
-                lane(.secondRow)
+        VStack(spacing: 0) {
+            lane(.menuBar)
+                .frame(height: 38)
+                .background(material.menuBarFill)
+            lane(.secondRow)
+                .frame(height: 76)
+        }
+        .background {
+            if material.isOpaque {
+                Color(nsColor: .controlBackgroundColor)
+            } else {
+                MenuBarLandscape()
+                    .flipsForRightToLeftLayoutDirection(true)
+                    .overlay(alignment: .leading) {
+                        LinearGradient(colors: [.black.opacity(0.5), .black.opacity(0.35), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .flipsForRightToLeftLayoutDirection(true)
+                            .frame(width: 230)
+                    }
             }
         }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: selectedIDs)
+        .onChange(of: selectedIDs) { targetedDestination = nil }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout Preview")
-        .help("Drag items between Menu Bar and Second Row, or change their location in the list.")
+        .help("Click or drag icons between rows. Apply to save your changes.")
     }
 
     private func items(in destination: LayoutDestination) -> [MenuBarItem] {
@@ -97,36 +116,39 @@ struct LayoutPreview: View {
         return HStack(spacing: 12) {
             Text(destination.rawValue)
                 .font(.body.weight(.medium))
+                .foregroundStyle(isSecondRow && !material.isOpaque ? Color.white : .primary)
                 .fixedSize()
                 .accessibilityValue("\(icons.count) icons")
-
-            if icons.isEmpty {
-                Spacer(minLength: 0)
-                Text(isSecondRow ? "Drop icons here" : "No icons")
-                    .foregroundStyle(.primary.opacity(0.8))
-                    .font(.callout)
-            } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 1) {
-                        ForEach(icons) { item in previewIcon(item, isSecondRow: isSecondRow) }
+            Spacer(minLength: 0)
+            if isSecondRow {
+                SecondRowGlass(isPresented: true) {
+                    if icons.isEmpty {
+                        Text(usesAppHiding ? "Drop apps here" : "Drop icons here")
+                            .padding(.horizontal, 16)
+                            .frame(height: 44)
+                    } else {
+                        iconStrip(icons, isSecondRow: true)
+                            .padding(.horizontal, OverflowPanelLayout.endPadding)
+                            .frame(height: 44)
                     }
                 }
-                .defaultScrollAnchor(.trailing)
-                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                iconStrip(icons, isSecondRow: false)
             }
         }
-        .padding(.horizontal, 7)
-        .frame(minHeight: 34)
+        .padding(.horizontal, 20)
+        .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .overlay {
             if targetedDestination == destination {
-                RoundedRectangle(cornerRadius: 4)
-                    .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+                Rectangle()
+                    .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
         .dropDestination(for: LayoutDragItem.self) { transfers, _ in
+            targetedDestination = nil
             guard let onSelectionChange else { return false }
             let ids = Set(transfers.map(\.selectionID))
             let choices = LayoutChoice.choices(from: items, usesAppHiding: usesAppHiding)
@@ -139,20 +161,34 @@ struct LayoutPreview: View {
         }
     }
 
+    private func iconStrip(_ icons: [MenuBarItem], isSecondRow: Bool) -> some View {
+        let slot: CGFloat = isSecondRow ? 36 : 32
+        return ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(icons) { item in
+                    previewIcon(item, isSecondRow: isSecondRow, slot: slot)
+                }
+            }
+        }
+        .frame(maxWidth: CGFloat(icons.count) * slot)
+        .defaultScrollAnchor(.trailing)
+        .scrollBounceBehavior(.basedOnSize)
+        .controlSize(.small)
+    }
+
     @ViewBuilder
-    private func previewIcon(_ item: MenuBarItem, isSecondRow: Bool) -> some View {
-        let artwork = LayoutItemArtwork(item: item, size: 17)
-            .frame(width: 28, height: 28)
+    private func previewIcon(_ item: MenuBarItem, isSecondRow: Bool, slot: CGFloat) -> some View {
+        let artwork = LayoutItemArtwork(item: item, size: isSecondRow ? 20 : 17)
+            .frame(width: slot, height: slot)
             .contentShape(Rectangle())
         let command = isSecondRow ? "Move to Menu Bar" : "Move to Second Row"
         if let onSelectionChange, let id = item.layoutSelectionID(usesAppHiding: usesAppHiding) {
-            artwork
+            Button { onSelectionChange(item, !isSecondRow) } label: { artwork }
+                .buttonStyle(SecondRowButtonStyle())
                 .draggable(LayoutDragItem(selectionID: id))
                 .contextMenu { Button(command) { onSelectionChange(item, !isSecondRow) } }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(item.tooltip)
-                .accessibilityAction(named: Text(command)) { onSelectionChange(item, !isSecondRow) }
-                .help(item.tooltip)
+                .accessibilityLabel("\(command), \(item.tooltip)")
+                .help("\(item.tooltip) · \(command)")
         } else {
             artwork
                 .accessibilityElement(children: .ignore)
@@ -216,10 +252,10 @@ struct LayoutSelectionPicker: View {
                     TableColumn(usesAppHiding ? "Application" : "Menu Bar Item") { row in
                         itemName(row)
                     }
-                    TableColumn("Location") { row in
-                        location(row)
+                    TableColumn("Second Row") { row in
+                        secondRowChoice(row)
                     }
-                    .width(min: 132, ideal: 156)
+                    .width(132)
                 } rows: {
                     ForEach(choices) { choice in
                         if allowsSelection {
@@ -275,7 +311,7 @@ struct LayoutSelectionPicker: View {
             .help(item.tooltip)
         case .choice(let choice):
             HStack(spacing: 8) {
-                LayoutItemArtwork(item: choice.item, size: 20)
+                LayoutItemArtwork(item: choice.item, size: 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(choice.item.ownerName)
                     if choice.iconCount > 1 {
@@ -286,13 +322,13 @@ struct LayoutSelectionPicker: View {
                 }
                 .lineLimit(1)
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, 5)
             .help(choice.item.tooltip)
         }
     }
 
     @ViewBuilder
-    private func location(_ row: LayoutTableRow) -> some View {
+    private func secondRowChoice(_ row: LayoutTableRow) -> some View {
         switch row {
         case .otherItems:
             EmptyView()
@@ -301,19 +337,15 @@ struct LayoutSelectionPicker: View {
                 .font(.callout)
                 .foregroundStyle(.primary.opacity(0.8))
         case .choice(let choice):
-            Picker("Location for \(choice.item.tooltip)", selection: Binding(
-                get: { selectedIDs.contains(choice.id) ? LayoutDestination.secondRow : .menuBar },
-                set: { onSelectionChange(choice.item, $0 == .secondRow) }
-            )) {
-                ForEach(LayoutDestination.allCases, id: \.self) { destination in
-                    Text(destination.rawValue).tag(destination)
-                }
-            }
+            Toggle("Show \(choice.item.tooltip) in Second Row", isOn: Binding(
+                get: { selectedIDs.contains(choice.id) },
+                set: { onSelectionChange(choice.item, $0) }
+            ))
+            .toggleStyle(.checkbox)
             .labelsHidden()
-            .pickerStyle(.menu)
-            .fixedSize()
+            .frame(width: 70)
             .disabled(!allowsSelection)
-            .accessibilityLabel("Location for \(choice.item.tooltip)")
+            .help(selectedIDs.contains(choice.id) ? "Move to Menu Bar" : "Move to Second Row")
         }
     }
 }

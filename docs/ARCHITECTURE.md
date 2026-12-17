@@ -4,7 +4,11 @@ OverflowBar keeps SwiftUI presentation, native state, and macOS services in sepa
 
 ```mermaid
 flowchart LR
-    UI["SwiftUI onboarding, settings and panel"] --> Store["MenuBarItemStore"]
+    Setup["OverflowBar Setup"] --> Gate["OnboardingGate"]
+    Gate --> Permissions["PermissionManager"]
+    Gate --> Prefs["PreferencesStore"]
+    Gate -->|Accessibility verified| UI["Layout editor, settings and panel"]
+    UI --> Store["MenuBarItemStore"]
     Store --> Prefs["PreferencesStore"]
     Store --> Engine["NativeMenuBarEngine"]
     Engine --> WorkerClient["EngineWorkerClient"]

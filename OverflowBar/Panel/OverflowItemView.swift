@@ -47,7 +47,7 @@ struct OverflowItemView: View {
             .frame(width: Self.cellWidth(for: item, slot: slot), height: slot)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(SecondRowButtonStyle())
         .overlay { RightClickCaptureView(action: rightAction).accessibilityHidden(true) }
         .help(item.tooltip)
         .accessibilityLabel(item.tooltip)

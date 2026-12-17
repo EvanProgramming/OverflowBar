@@ -45,7 +45,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = if #available(macOS 26.0, *) { false } else { true }
+        panel.hasShadow = true
         panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
         panel.delegate = self
@@ -96,6 +96,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
 
     func toggle(relativeTo button: NSStatusBarButton) { panel.isVisible ? close() : show(relativeTo: button) }
     func show(relativeTo button: NSStatusBarButton, takeKeyboardFocus: Bool = true) {
+        guard store.hasMenuBarAccess() else { return }
         let wasClosing = closeWorkItem != nil
         closeWorkItem?.cancel()
         closeWorkItem = nil
@@ -109,6 +110,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         anchorButton = button
         measuredHeight = nil
         presentation.feedback = nil
+        presentation.showsKeyboardFocus = takeKeyboardFocus && NSApp.currentEvent?.type == .keyDown
         presentation.keyboardSelection = takeKeyboardFocus ? firstControl : nil
         guard positionPanel(relativeTo: button) else { return }
         presentation.isPresented = false
@@ -116,16 +118,18 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         if takeKeyboardFocus { panel.makeKey() }
         onVisibilityChanged?(true)
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            withAnimation(self.reduceMotion ? nil : .easeOut(duration: 0.12)) {
+            guard let self, self.panel.isVisible, self.closeWorkItem == nil else { return }
+            withAnimation(self.reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.13)) {
                 self.presentation.isPresented = true
+            } completion: {
+                self.panel.invalidateShadow()
             }
         }
         // Discovery and icon capture may involve WindowServer or
         // ScreenCaptureKit. Keep them behind the first visible frame so hover
         // animation is never held up by a refresh.
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.presentation.isPresented else { return }
             self.store.refreshIfWindowSetChanged(immediate: false)
             self.store.refreshImages()
         }
@@ -173,7 +177,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         if let globalEventMonitor { NSEvent.removeMonitor(globalEventMonitor); self.globalEventMonitor = nil }
         if let localEventMonitor { NSEvent.removeMonitor(localEventMonitor); self.localEventMonitor = nil }
         onVisibilityChanged?(false)
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.1)) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
             presentation.isPresented = false
         }
         let workItem = DispatchWorkItem { [weak self] in
@@ -181,7 +185,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             self?.closeWorkItem = nil
         }
         closeWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.1), execute: workItem)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.14), execute: workItem)
         if cancelSession { onDismissRequested?() }
     }
 

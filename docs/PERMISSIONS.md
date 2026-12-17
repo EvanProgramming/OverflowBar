@@ -4,9 +4,9 @@ You manage OverflowBar’s permissions in System Settings. The permissions shown
 
 ## Accessibility
 
-Accessibility is required to identify, arrange, and activate supported menu-bar items. If it is off, icons remain available in the menu bar and the app reports that it cannot apply the layout.
+Accessibility is required to identify, arrange, and open supported menu bar items. In the [source build](DEVELOPMENT.md), **Continue** stays disabled until macOS confirms access. If you turn off Accessibility later, OverflowBar pauses and keeps your saved layout.
 
-In OverflowBar, choose **Enable Accessibility…**. In **System Settings → Privacy & Security**, add or enable the installed OverflowBar application under **Accessibility**. On macOS 27.0–27.2, look for **Device Control and Data Access**.
+In setup, click **Enable…** next to **Accessibility**. In **System Settings → Privacy & Security**, add or enable the installed OverflowBar application under **Accessibility**. On macOS 27.0–27.2, look for **Device Control and Data Access**. Return to OverflowBar and click **Continue**.
 
 ## Screen & System Audio Recording
 

@@ -33,6 +33,7 @@ import Combine
     private var activationTask: Task<Void, Never>?
     var onControlsRecoveryRequested: (() -> Void)?
     var onShowPanelRequested: (() -> Void)?
+    var hasMenuBarAccess: () -> Bool = { true }
     private var layoutTask: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     private let captureCallbacks = CaptureCompletionQueue()
@@ -126,7 +127,21 @@ import Combine
         if resetDividerFrame { dividerFrame = nil }
         needsReapply = true; previousSignature = []; refresh()
     }
+    func pauseForSetup() {
+        cancelMenuBarWork()
+        previousSignature = []
+        needsReapply = true
+    }
+    private func cancelMenuBarWork() {
+        refreshTask?.cancel()
+        retryTask?.cancel()
+        activationTask?.cancel()
+        layoutTask?.cancel()
+        cancelPendingCapture()
+        engine.cancel()
+    }
     func refresh() {
+        guard hasMenuBarAccess() else { return }
         guard refreshTask == nil, layoutTask == nil, operationProgress == nil else { refreshRequested = true; return }
         refreshTask = Task { [weak self] in
             guard let self else { return }
@@ -135,7 +150,9 @@ import Combine
                 if self.refreshRequested { self.refreshRequested = false; self.refresh() }
             }
             do {
+                try Task.checkCancellation()
                 let snapshot = try await self.engine.discover()
+                guard !Task.isCancelled else { return }
                 if self.discoveryFailed { self.layoutOperationMessage = nil; self.discoveryFailed = false }
                 self.updateInventory(snapshot)
                 if self.usesAppHiding { return }
@@ -179,7 +196,10 @@ import Combine
                 }
                 self.previousSignature = signature
                 if self.layoutOperationMessage == nil { self.layoutOperationMessage = self.groupHidden ? "Selected icons are in the second row." : "Choose the icons to place in the second row." }
-            } catch { self.discoveryFailed = true; self.layoutOperationMessage = error.localizedDescription }
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.discoveryFailed = true; self.layoutOperationMessage = error.localizedDescription
+            }
         }
     }
     func updateInventory(_ snapshot: [EngineItemRecord]) {
@@ -197,12 +217,18 @@ import Combine
             return item
         }.sorted { $0.frame.minX < $1.frame.minX }
     }
-    func setSelected(_ item: MenuBarItem, selected: Bool) {
+    func setSelected(_ item: MenuBarItem, selected: Bool, defaultToHidingOriginals: Bool = false) {
         guard !nativeOperationInProgress, let selectionID = item.layoutSelectionID(usesAppHiding: usesAppHiding) else { return }
+        let startingRow = defaultToHidingOriginals && canManageHiding && appliedSelection.isEmpty
+        let firstChoice = startingRow && pendingIconEdits.isEmpty
         pendingIconEdits.removeAll { $0.id == selectionID }
         if appliedSelection.contains(selectionID) != selected {
             pendingIconEdits.append((selectionID, selected))
         }
+        // Suggest hiding only for an empty layout. Reversing the first edit must
+        // also remove the suggestion without changing any saved preference.
+        if firstChoice && selected { setPendingHidingEnabled(true) }
+        if startingRow && pendingIconEdits.isEmpty { pendingHidingChange = nil }
     }
 
     func setPendingHidingEnabled(_ enabled: Bool) {
@@ -211,7 +237,7 @@ import Combine
     }
 
     func applyMenuBarChanges() {
-        guard canApplyMenuBarChanges else { return }
+        guard canApplyMenuBarChanges, hasMenuBarAccess() else { return }
         let selection = pendingSelectionOrder
         let hide = pendingHidingEnabled
         discardMenuBarChanges()
@@ -229,7 +255,7 @@ import Combine
     }
 
     func configureSelection(_ ids: [String], hideSelectedIcons: Bool) {
-        guard layoutTask == nil, !nativeOperationInProgress else { return }
+        guard layoutTask == nil, !nativeOperationInProgress, hasMenuBarAccess() else { return }
         discardMenuBarChanges()
         var selection = ids
         if usesAppHiding {
@@ -258,6 +284,7 @@ import Combine
         else { layoutOperationMessage = supportsHiding ? "Choose the icons to place in the second row." : "Hiding icons is unavailable on this macOS version." }
     }
     func setLayoutManagementEnabled(_ enabled: Bool) {
+        guard hasMenuBarAccess() else { return }
         dismissActivationFeedback()
         if usesAppHiding {
             beginAppLayout(hidden: enabled && !hiddenApplications.isEmpty)
@@ -294,9 +321,12 @@ import Combine
                 self.refresh()
             }
             do {
+                try Task.checkCancellation()
                 try await mac27.apply(selected: [], hidden: hidden, automatic: automatic)
+                guard !Task.isCancelled else { return }
                 self.layoutOperationMessage = hidden ? "Only apps with a verified switch are managed." : "Original menu bar visibility restored."
             } catch {
+                guard !Task.isCancelled else { return }
                 self.layoutOperationMessage = error.localizedDescription
             }
         }
@@ -310,39 +340,52 @@ import Combine
         let hidden = preferences.layoutManagementEnabled && !selection.isEmpty
         layoutTask = Task { [weak self] in
             guard let self else { return }
+            defer {
+                self.layoutTask = nil
+                self.operationProgress = nil
+                if self.refreshRequested { self.refreshRequested = false; self.refresh() }
+            }
             do {
+                try Task.checkCancellation()
                 try await self.engine.apply(selected: selection, hidden: hidden, automatic: automatic)
+                guard !Task.isCancelled else { return }
                 self.updateInventory(self.engine.records)
                 self.layoutOperationMessage = hidden ? "Selected icons are in the second row." : "Menu bar icons are visible."
-            } catch { self.automaticManagementSuspended = true; self.layoutOperationMessage = error.localizedDescription }
-            self.layoutTask = nil; self.operationProgress = nil
-            if self.refreshRequested { self.refreshRequested = false; self.refresh() }
+            } catch {
+                // A setup pause must not suspend automatic hiding after access returns.
+                guard !Task.isCancelled else { return }
+                self.automaticManagementSuspended = true
+                self.layoutOperationMessage = error.localizedDescription
+            }
         }
     }
     func retryHidingSelectedIcons() {
-        guard canRetryHiding else { return }
+        guard canRetryHiding, hasMenuBarAccess() else { return }
         dismissActivationFeedback()
         if usesAppHiding { beginAppLayout(hidden: true); return }
         retryTask = Task { [weak self] in
             guard let self else { return }
+            defer { self.retryTask = nil }
+            guard !Task.isCancelled else { return }
             let currentLayout = self.layoutTask
             currentLayout?.cancel()
             self.engine.cancel()
             await currentLayout?.value
+            guard !Task.isCancelled else { return }
             self.automaticManagementSuspended = false
             self.applyLayout(automatic: false)
             let retryLayout = self.layoutTask
             await retryLayout?.value
-            self.retryTask = nil
         }
     }
     func cancelOperation() {
         dismissActivationFeedback()
         automaticManagementSuspended = true
-        activationTask?.cancel(); layoutTask?.cancel(); captureTask?.cancel(); engine.cancel()
+        activationTask?.cancel(); layoutTask?.cancel(); cancelPendingCapture(); engine.cancel()
         layoutOperationMessage = usesAppHiding ? "Canceled. Use Restore Originals to restore any changes." : "Canceled. Menu bar icons are visible."
     }
     func restoreAllAndDisable() {
+        guard hasMenuBarAccess() else { return }
         discardMenuBarChanges()
         if usesAppHiding {
             hiddenApplications = []
@@ -356,7 +399,7 @@ import Combine
         setLayoutManagementEnabled(false)
     }
     func prepareForTermination(completion: @escaping () -> Void) {
-        activationTask?.cancel(); layoutTask?.cancel(); refreshTask?.cancel(); engine.cancel(); cancelPendingCapture()
+        cancelMenuBarWork()
         if let mac27 {
             Task {
                 await mac27.restoreForQuit()
@@ -370,14 +413,14 @@ import Combine
         captureGeneration += 1; captureTask?.cancel(); captureTask = nil; captureCallbacks.cancel()
     }
     func refreshImages(completion: (() -> Void)? = nil) {
-        if usesAppHiding { completion?(); return }
+        guard !usesAppHiding, hasMenuBarAccess() else { completion?(); return }
         captureCallbacks.append(completion)
         guard captureTask == nil else { return }
         let selected = overflowItems.compactMap(\.nativeRecord)
         guard !selected.isEmpty else { captureCallbacks.complete(); return }
         captureGeneration += 1; let generation = captureGeneration
         captureTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             let frames = await self.engine.capture(selected)
             guard self.captureGeneration == generation else { return }
             self.captureTask = nil
@@ -397,12 +440,15 @@ import Combine
         }
     }
     func activate(_ item: MenuBarItem, mouseButton: CGMouseButton = .left, completion: ((MenuBarActivationResult) -> Void)? = nil) {
+        guard hasMenuBarAccess() else { completion?(.unavailable); return }
         lastActivationError = nil
         guard activationTask == nil else { lastActivationError = "A menu bar action is already running."; return }
         activationTask = Task { [weak self] in
             guard let self else { return }
             defer { self.activationTask = nil }
+            guard !Task.isCancelled else { return }
             let result = await self.engine.activate(item.id, button: mouseButton)
+            guard !Task.isCancelled else { return }
             if result != .activated { self.automaticManagementSuspended = true }
             if !self.usesAppHiding, self.lastActivationError == nil {
                 self.lastActivationError = result.layoutMessage(groupHidden: self.groupHidden)
