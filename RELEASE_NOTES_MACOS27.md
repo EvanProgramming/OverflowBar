@@ -8,4 +8,4 @@ Hiding applies to all icons controlled by the same app switch. For an icon from 
 
 **Restore Originals** and a normal quit restore switches OverflowBar changed. If macOS interrupts recovery, launch OverflowBar again or open **System Settings → Menu Bar** to restore the switch manually.
 
-Build the preview with Xcode 27. On a touch display or Sidecar, tap to open, touch and hold for a secondary action where supported, and swipe to scroll. The preview uses app images for its macOS 27 second row. [Apple’s AppKit gesture guidance](https://developer.apple.com/documentation/appkit/gestures)
+On a touch display or Sidecar, tap to open, touch and hold for a secondary action where supported, and swipe to scroll. The preview uses app images for its macOS 27 second row. [Apple’s AppKit gesture guidance](https://developer.apple.com/documentation/appkit/gestures)

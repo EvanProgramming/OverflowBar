@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.5.1/OverflowBar-1.5.1.dmg"><img src="assets/download.svg" width="220" alt="Download OverflowBar for macOS (.dmg)" /></a>
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.0/OverflowBar-1.6.0.dmg"><img src="assets/download.svg" width="220" alt="Download OverflowBar for macOS (.dmg)" /></a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.5.1</a> &nbsp;·&nbsp; macOS 15 and 26 &nbsp;·&nbsp; Apple silicon and Intel</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.0</a> &nbsp;·&nbsp; macOS 15 and 26 &nbsp;·&nbsp; Apple silicon and Intel</sub>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 ## Installation
 
-Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.5.1/OverflowBar-1.5.1.dmg), drag **OverflowBar** into **Applications**, then launch it from there.
+Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.0/OverflowBar-1.6.0.dmg), drag **OverflowBar** into **Applications**, then launch it from there.
 
 <details>
 <summary><strong>Install with Homebrew</strong></summary>
@@ -40,20 +40,18 @@ The community build uses an ad-hoc signature and hasn’t been notarized. If mac
 
 ## Quick start
 
-1. Allow **Accessibility** so OverflowBar can move icons and open their menus.
-2. On the **Choose Icons** screen, pick the icons you want in the second row and click **Hide Icons & Finish**.
-3. Click the arrow in the menu bar to open the second row. Click an icon to open the app’s own menu or popover.
-
-Change your selection in **Settings → Menu Bar**. While hiding is on, new eligible icons join the second row automatically. Quit OverflowBar to reveal the originals and keep your choices for next time.
+1. Try the second row in **OverflowBar Setup**, then allow **Accessibility** so OverflowBar can move icons and open their menus.
+2. In **Menu Bar Layout**, move the icons you want into **Second Row** and click **Apply**.
+3. Click the OverflowBar symbol in the menu bar to open the second row. Click an icon to open the app’s own menu or popover.
 
 ## Layout editor
 
-In the [source build](docs/DEVELOPMENT.md), try the second row in [OverflowBar Setup](docs/USAGE.md), then enable Accessibility to continue. Click or drag an icon in **Menu Bar Layout**, or tick its **Second Row** checkbox. Choose **Apply** to hide the selected icons from the menu bar or **Discard** to undo your changes.
+Click or drag an icon in **Menu Bar Layout**, or tick its **Second Row** checkbox. Choose **Apply** to hide the selected originals or **Discard** to undo your changes.
 
 <p align="center">
   <a href="docs/assets/layout-preview.png"><img src="docs/assets/layout-preview.png" width="600" alt="Menu Bar Layout preview with Mail in the menu bar and Shortcuts and Music in the second row" /></a>
   <br />
-  <sub>Layout editor in the source build</sub>
+  <sub>Menu Bar Layout editor</sub>
 </p>
 
 Right-click the OverflowBar symbol and choose **Edit Layout…** to return to this window. On macOS 15 and 26, you can move individual icons. The [macOS 27 preview](RELEASE_NOTES_MACOS27.md) groups icons by app.
@@ -83,7 +81,7 @@ On macOS 15 and 26, this optional permission lets OverflowBar show live status i
 <details>
 <summary><strong>How do I bring all my icons back?</strong></summary>
 
-Quit OverflowBar to reveal the icons. To clear your saved selection too, choose **Settings → More → Reset Icon Selection** in v1.5.1. In the source build, choose **Layout Actions → Reset Icon Selection…** in the layout editor.
+Quit OverflowBar to reveal the icons. To clear your saved selection too, choose **Layout Actions → Reset Icon Selection…** in the layout editor.
 
 [Troubleshooting](docs/TROUBLESHOOTING.md) · [Uninstall](docs/INSTALLATION.md#uninstall)
 
@@ -92,7 +90,7 @@ Quit OverflowBar to reveal the icons. To clear your saved selection too, choose 
 ## Documentation
 
 - **Using OverflowBar** · [Installation and compatibility](docs/INSTALLATION.md) · [User guide](docs/USAGE.md) · [Menu bar manager comparison](https://overflowbar.top/guides/mac-menu-bar-managers/)
-- **Building from source** · [Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Release checks](docs/RELEASE_CHECKS_V1.5.1.md)
+- **Building from source** · [Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Release notes](RELEASE_NOTES.md)
 - **Contributing** · [Contributor guide](CONTRIBUTING.md) · [Report a security issue privately](https://github.com/EvanProgramming/OverflowBar/security/advisories/new)
 
 ---

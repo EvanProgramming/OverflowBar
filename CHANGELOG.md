@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 — 2026-12-18
+
+- Add a native two-row layout editor with click, drag, checkbox and keyboard controls, plus Apply and Discard for pending changes.
+- Hide originals assigned to the second row when the layout is applied, and restore them when they return to the menu bar or OverflowBar quits normally.
+- Add an interactive setup preview and a floating permission guide with a draggable OverflowBar icon. Pause queued menu bar work if Accessibility is revoked.
+- Refresh the Liquid Glass second row and its keyboard navigation. Respect Reduce Motion, Reduce Transparency and Increase Contrast. Keep layout and settings shortcuts in the status menu by default.
+- Preview app-level hiding, original menu activation, restoration and touch controls through macOS 27’s per-app Menu Bar switches where available.
+
 ## 1.5.1 — 2026-10-23
 
 - Automatically select and hide newly appearing eligible menu bar icons when hiding is enabled, while leaving the first discovered inventory unchanged and excluding protected or unstable items.
@@ -16,8 +24,6 @@
 - Keep macOS 15 and later support on Intel and Apple silicon; retain ad-hoc community signing.
 
 ## [Unreleased]
-
-- Add a macOS 27 compatibility path that avoids obsolete per-status-item WindowServer drags, uses bounded Accessibility position updates when the OS exposes individual status-item elements, and disables the legacy staging section so it cannot compete with the native overflow control.
 
 - Added a bounded macOS 15 Accessibility compatibility path for discovering, hiding, restoring, temporarily revealing, and re-hiding status items that do not publish a usable WindowServer status window.
 - Made hidden-layout window discovery display-aware so selected icons can be moved on vertically arranged external displays and systems whose global menu-bar Y coordinate is not zero.

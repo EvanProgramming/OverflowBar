@@ -1,30 +1,20 @@
-# OverflowBar 1.5.1 — Automatic Icon Hiding and Retry
+# OverflowBar 1.6.0
 
-OverflowBar 1.5.1 adds automatic handling for newly appearing menu bar icons and a quick way to retry a layout that did not hide successfully. It also keeps the color behind the second row's Liquid Glass while rendering menu bar icons in grayscale. Existing preferences, app identity, and signed Sparkle update path are preserved.
+OverflowBar 1.6.0 introduces a two-row layout editor, a guided first launch, and a refreshed Liquid Glass second row.
 
 ## What's new
 
-- **Hide new icons automatically.** When **Hide selected icons** is on, OverflowBar adds newly discovered, eligible icons to the saved selection and applies the layout. On first use, it seeds its known-item list from the last verified menu bar order when available; otherwise, the current icons become the baseline. Protected macOS controls and items without stable identities stay out of the selection.
-- **Retry from Settings.** The new **Retry Hiding** toolbar button cancels an active layout, waits for it to stop, reveals the current arrangement, and applies the saved selection again. It keeps the selection and hide preference unchanged. Accessibility must be enabled, hiding must be on, and at least one icon must be selected.
-- **Keep color behind Liquid Glass.** The second-row surface shows the colors behind it while menu bar icons remain grayscale.
+- **Arrange icons in two rows.** Open **Edit Layout…** from the OverflowBar menu. Click or drag icons between **Menu Bar** and **Second Row**, then choose **Apply**. Originals assigned to the second row are hidden after the layout is applied. Move an icon back to **Menu Bar** and apply to restore it.
+- **Try the second row during setup.** The interactive preview uses sample icons. The Accessibility guide opens alongside System Settings and lets you drag the OverflowBar icon into the permission list. OverflowBar pauses menu bar work if Accessibility is revoked. Live Icon Previews on macOS 15 and 26 use optional Screen Recording access.
+- **Use a cleaner second row.** Click an icon to open its original menu, popover, or action. The row uses Liquid Glass on macOS 26 and later, with an opaque background when Reduce Transparency or Increase Contrast is enabled. **Edit Layout** and **Settings** are available from the status menu and can also be shown in the row.
+- **Preview per-app hiding on macOS 27.** OverflowBar uses the per-app Menu Bar switches when macOS exposes them. Apps without a matching switch and protected controls remain under macOS’s control. See the [macOS 27 preview notes](https://github.com/EvanProgramming/OverflowBar/blob/v1.6.0/RELEASE_NOTES_MACOS27.md) for activation, touch, and recovery details.
 
-## Permissions and updates
+## Install or update
 
-Accessibility lets OverflowBar arrange selected icons and open their controls. Screen Recording enables live previews; without it, available app icons remain in use. Icons remain accessible in the menu bar when hiding is off or Accessibility is unavailable.
+[Download OverflowBar 1.6.0 for Mac](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.0/OverflowBar-1.6.0.dmg), drag it to Applications, and open it from there. Existing users can also check for the signed update in OverflowBar. macOS may ask you to reauthorize Accessibility or Screen Recording after replacing the app.
 
-Existing users can install 1.5.1 through the signed in-app updater, which asks before installing, or download the DMG below. The app keeps its existing bundle identifier and preferences. Ad-hoc replacement builds may require macOS permissions to be reauthorized. The previous stable [v1.0.19 release](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.0.19) remains available for manual rollback; Sparkle does not downgrade automatically.
+The universal build targets macOS 15 and later on Apple silicon and Intel. The community build uses ad-hoc signing and hasn’t been notarized. If macOS blocks the official download, follow [Apple’s Open Anyway instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
 
 ## Verification
 
-- 72 XCTest cases ran: 71 passed, one test requiring live Accessibility permission was skipped, and there were no failures.
-- Debug and universal Release builds succeeded. The installed universal app and nested helper/framework signatures were checked.
-- The user accepted the requested visual result. Physical macOS 15 and Intel testing, the full display and permission matrix, 100 activation cycles, and a two-hour soak were not performed for this release.
-- See the [v1.5.1 release-check report](https://github.com/EvanProgramming/OverflowBar/blob/main/docs/RELEASE_CHECKS_V1.5.1.md) for the detailed evidence and remaining limits.
-
-## Install
-
-1. [Download the v1.5.1 DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.5.1/OverflowBar-1.5.1.dmg) or install the update from OverflowBar.
-2. Drag OverflowBar to Applications and replace the older copy.
-3. Open OverflowBar, grant Accessibility if you want to hide or open icons, and select the icons to place in the second row.
-
-Community builds are ad-hoc signed and not notarized. If macOS blocks the first launch, Control-click OverflowBar in Applications and choose **Open**. The universal build targets macOS 15 and later on Apple silicon and Intel; macOS 27 runtime behavior remains untested.
+The local macOS 26.4 test run recorded 146 passes and one Accessibility-dependent skip. The local package passed disk image, checksum, and nested signature checks. The installed macOS 26.4 check reached the setup preview and Accessibility prompt. Live icon arrangement, activation, and restoration remain unverified, as do physical macOS 15, macOS 27, and Intel coverage.

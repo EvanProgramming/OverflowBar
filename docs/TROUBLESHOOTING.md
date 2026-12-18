@@ -34,7 +34,7 @@ macOS can retain a grant for an older local app signature. Follow [After replaci
 
 ## OverflowBar does not hide icons on macOS 27 or later
 
-The v1.5 release leaves icons in the menu bar on macOS 27. In the [source preview](../RELEASE_NOTES_MACOS27.md), choose **Edit Layout…**, assign the apps to the second row, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
+In the [macOS 27 preview](../RELEASE_NOTES_MACOS27.md), choose **Edit Layout…**, assign the apps to the second row, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
 
 ## Frequently asked questions
 
@@ -44,7 +44,7 @@ The v1.5 release leaves icons in the menu bar on macOS 27. In the [source previe
 
 **How do I restore every icon?** In the layout editor, choose **Layout Actions → Reset Icon Selection…** and confirm **Reset Icon Selection**. Quitting also shows the icons without clearing your saved selection.
 
-**Will an in-app update downgrade my version?** No. Sparkle does not automatically downgrade. The previous stable [v1.0.19 release](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.0.19) remains available for manual rollback.
+**Will an in-app update downgrade my version?** No. Sparkle does not automatically downgrade. The previous stable [v1.5.1 release](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.5.1) remains available for manual rollback.
 
 **How do I uninstall?** Quit OverflowBar, then remove it from Applications. Quitting reveals the icons. See [Installation](INSTALLATION.md#uninstall).
 

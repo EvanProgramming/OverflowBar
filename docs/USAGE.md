@@ -1,7 +1,5 @@
 # Using OverflowBar
 
-This guide covers the [source build](DEVELOPMENT.md). For the published v1.5.1 release, use **Settings → Menu Bar** to edit the layout.
-
 ## First launch
 
 Click the illustrated menu bar in **OverflowBar Setup** to try opening and closing the second row. The example uses sample icons and leaves your menu bar alone.
