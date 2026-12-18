@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>OverflowBar</strong> is a native macOS menu bar manager.<br />
+  <strong>OverflowBar</strong> is a free, open-source menu bar manager built natively for macOS.<br />
   Tuck away the icons you use less often and open their original menus from a second row.
 </p>
 
@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://overflowbar.top/">Website</a> &nbsp;·&nbsp;
+  <a href="https://overflowbar.top/zh/">中文官网</a> &nbsp;·&nbsp;
   <a href="assets/overflowbar-demo.gif">Demo</a> &nbsp;·&nbsp;
   <a href="#installation">Install</a> &nbsp;·&nbsp;
   <a href="docs/README.md">Guides</a>
@@ -89,7 +90,8 @@ Quit OverflowBar to reveal the icons. To clear your saved selection too, choose 
 
 ## Documentation
 
-- **Using OverflowBar** · [Installation and compatibility](docs/INSTALLATION.md) · [User guide](docs/USAGE.md) · [Menu bar manager comparison](https://overflowbar.top/guides/mac-menu-bar-managers/)
+- **Using OverflowBar** · [Installation and compatibility](docs/INSTALLATION.md) · [User guide](docs/USAGE.md) · [macOS 27 setup and recovery](https://overflowbar.top/guides/macos-27-menu-bar/)
+- **Mac menu bar guides** · [Hide icons without quitting apps](https://overflowbar.top/guides/hide-menu-bar-icons-mac/) · [Find icons behind the notch](https://overflowbar.top/guides/mac-menu-bar-overflow/) · [Compare menu bar managers](https://overflowbar.top/guides/mac-menu-bar-managers/)
 - **Building from source** · [Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Release notes](RELEASE_NOTES.md)
 - **Contributing** · [Contributor guide](CONTRIBUTING.md) · [Report a security issue privately](https://github.com/EvanProgramming/OverflowBar/security/advisories/new)
 
