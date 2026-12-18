@@ -80,7 +80,10 @@ final class PermissionGuide: PermissionGuiding {
         guard let screen else { return false }
         let origin = Self.origin(size: panel.frame.size, below: frame, visible: screen.visibleFrame)
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        if !panel.isVisible {
+            panel.orderFrontRegardless()
+            panel.invalidateShadow()
+        }
         return true
     }
 
@@ -135,33 +138,39 @@ private struct PermissionGuideView: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            if permission.usesPicker {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
-                    .accessibilityHidden(true)
-            } else {
-                AppBundleIcon().frame(width: 52, height: 52)
-                    .help(instruction)
+        SecondRowGlass(isPresented: true, inFloatingPanel: true) {
+            HStack(spacing: 12) {
+                if permission.usesPicker {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                        .accessibilityHidden(true)
+                } else {
+                    AppBundleIcon().frame(width: 52, height: 52)
+                        .help(instruction)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(instruction).font(.title3.weight(.semibold))
+                    Text(permission.usesPicker ? "Select OverflowBar and follow the prompts." :
+                            "Or use + to add it. If it’s listed, turn it on.")
+                        .font(.callout)
+                        .foregroundStyle(.primary.opacity(0.8))
+                }
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 30, height: 30)
+                        .background(.primary.opacity(0.08), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(SecondRowButtonStyle())
+                .accessibilityLabel("Close permission guide")
+                .help("Close permission guide")
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(instruction).font(.headline)
-                Text(permission.usesPicker ? "Select OverflowBar and follow the prompts." :
-                        "Already listed? Turn it on. To add it manually, use +.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Button(action: close) {
-                Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close permission guide")
-            .help("Close permission guide")
+            .padding(.leading, 12)
+            .padding(.trailing, 18)
+            .padding(.vertical, 10)
         }
         .fixedSize()
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
+        .padding(OverflowPanelLayout.glassInset)
     }
 }
 
