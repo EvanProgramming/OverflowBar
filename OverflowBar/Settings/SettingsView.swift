@@ -54,7 +54,7 @@ final class SettingsWindowController: NSWindowController {
             case .general:
                 content = NSHostingController(rootView: GeneralSettingsView(
                     showOnboarding: showOnboarding, checkForUpdates: checkForUpdates))
-                content.preferredContentSize = NSSize(width: 480, height: 196)
+                content.preferredContentSize = NSSize(width: 480, height: 264)
             case .permissions:
                 content = NSHostingController(rootView: PermissionsSettingsView(permissions: permissions, store: store))
                 content.preferredContentSize = NSSize(width: 480, height: store.usesAppHiding ? 155 : 226)
@@ -81,6 +81,7 @@ final class SettingsWindowController: NSWindowController {
 
 private struct GeneralSettingsView: View {
     @StateObject private var login = LaunchAtLoginManager()
+    @AppStorage(OverflowPanelControl.showToolsKey) private var showTools = false
     @AppStorage("hoverRevealEnabled") private var hoverRevealEnabled = false
     let showOnboarding: () -> Void
     let checkForUpdates: () -> Void
@@ -104,6 +105,18 @@ private struct GeneralSettingsView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    Divider()
+                    Toggle(isOn: $showTools) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Show Edit Layout and Settings in the second row")
+                            Text("You can also right-click OverflowBar in the menu bar.")
+                                .font(.callout)
+                                .foregroundStyle(.primary.opacity(0.8))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityLabel("Show Edit Layout and Settings in the second row")
+                    .accessibilityHint("You can also right-click OverflowBar in the menu bar.")
                 }
                 .toggleStyle(.switch)
                 .padding(.horizontal, 24)
@@ -152,13 +165,12 @@ struct PermissionRows: View {
         VStack(alignment: .leading, spacing: 14) {
             permission("Accessibility", symbol: "accessibility",
                        description: accessDescription, granted: permissions.accessibilityGranted) {
-                if permissions.accessibilityStatus == .idle {
-                    Button("Enable…", action: permissions.requestAccessibility)
-                        .accessibilityLabel("Enable Accessibility…")
-                } else {
-                    VStack(spacing: 4) {
-                        Button("Open Settings…", action: permissions.openAccessibilitySettings)
-                            .accessibilityLabel("Open \(paneName) in System Settings…")
+                VStack(spacing: 4) {
+                    Button(permissions.accessibilityStatus == .idle ? "Enable…" : "Open Settings…") {
+                        permissions.request(.accessibility)
+                    }
+                    .accessibilityLabel("Open \(GuidedPermission.accessibility.paneName) in System Settings…")
+                    if permissions.accessibilityStatus != .idle {
                         Button("Already enabled?") { showingRecovery = true }
                             .font(.callout)
                             .buttonStyle(.link)
@@ -179,16 +191,14 @@ struct PermissionRows: View {
                 permission("Live Icon Previews", symbol: "macwindow",
                            description: "Optional. Allow Screen Recording to see live updates such as sync progress.",
                            granted: permissions.screenRecordingGranted) {
-                    if permissions.hasRequestedScreenRecording {
-                        Button("Open Settings…", action: permissions.openScreenRecordingSettings)
-                            .accessibilityLabel("Open Screen Recording Settings…")
-                    } else {
-                        Button("Enable…", action: permissions.requestScreenRecording)
-                            .accessibilityLabel("Enable Screen Recording…")
+                    Button(permissions.hasRequestedScreenRecording ? "Open Settings…" : "Enable…") {
+                        permissions.request(.screenRecording)
                     }
+                    .accessibilityLabel("Open Screen Recording in System Settings…")
                 }
             }
         }
+        .onDisappear { permissions.stopGuidance() }
     }
 
     private func permission<Control: View>(_ title: String, symbol: String, description: String, granted: Bool,
@@ -227,13 +237,7 @@ struct PermissionRows: View {
             usesAppHiding ? "Required to hide apps in the menu bar and open their menus." :
                             "Required to move menu bar icons and open their menus."
         case .waiting, .unavailable:
-            "In System Settings, turn on OverflowBar under \(paneName)."
+            "In System Settings, turn on OverflowBar under \(GuidedPermission.accessibility.paneName)."
         }
-    }
-
-    private var paneName: String {
-        if #available(macOS 27.3, *) { return "Accessibility" }
-        if #available(macOS 27.0, *) { return "Device Control and Data Access" }
-        return "Accessibility"
     }
 }

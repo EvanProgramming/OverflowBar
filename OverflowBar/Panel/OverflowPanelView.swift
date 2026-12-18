@@ -4,8 +4,19 @@ import Carbon
 enum OverflowPanelControl: Hashable {
     case item(String), layout, settings, close
 
-    static func ordered(itemIDs: [String], includesClose: Bool) -> [Self] {
-        itemIDs.map(Self.item) + [.layout, .settings] + (includesClose ? [.close] : [])
+    static let showToolsKey = "showSecondRowTools"
+
+    static func ordered(itemIDs: [String], showTools: Bool, includesClose: Bool) -> [Self] {
+        var controls = itemIDs.map(Self.item)
+        if itemIDs.isEmpty || showTools { controls.append(.layout) }
+        if showTools { controls.append(.settings) }
+        if includesClose { controls.append(.close) }
+        return controls
+    }
+
+    static func fallback(in controls: [Self]) -> Self? {
+        if controls.contains(.layout) { return .layout }
+        return controls.contains(.close) ? .close : controls.first
     }
 }
 
@@ -21,8 +32,13 @@ final class OverflowPanelPresentationState: ObservableObject {
     // shelf's own choice so arrow navigation also works with Keyboard Navigation off.
     func handleKey(_ event: NSEvent, controls: [OverflowPanelControl], rightToLeft: Bool,
                    activate: (OverflowPanelControl, CGMouseButton) -> Void) -> Bool {
-        guard event.type == .keyDown, let keyboardSelection, !controls.isEmpty,
-              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        guard event.type == .keyDown, let keyboardSelection, !controls.isEmpty else { return false }
+        if event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+           event.charactersIgnoringModifiers == "," {
+            if !event.isARepeat { activate(.settings, .left) }
+            return true
+        }
+        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
         let shifted = event.modifierFlags.contains(.shift)
         let current = controls.firstIndex(of: keyboardSelection) ?? 0
         switch Int(event.keyCode) {
@@ -42,7 +58,7 @@ final class OverflowPanelPresentationState: ObservableObject {
             }
             showsKeyboardFocus = true
             guard controls.contains(keyboardSelection) else {
-                self.keyboardSelection = .layout
+                self.keyboardSelection = OverflowPanelControl.fallback(in: controls)
                 return true
             }
             if !event.isARepeat { activate(keyboardSelection, shifted ? .right : .left) }
@@ -57,6 +73,7 @@ struct OverflowPanelLayout: Equatable {
     let itemWidths: [CGFloat]
     let touchSized: Bool
     let hasFeedback: Bool
+    var showTools = false
 
     static func slot(touchSized: Bool) -> CGFloat { touchSized ? 44 : 36 }
     var slot: CGFloat { Self.slot(touchSized: touchSized) }
@@ -67,7 +84,8 @@ struct OverflowPanelLayout: Equatable {
     var emptyActionTitle: String { touchSized ? String(localized: "Choose Apps…") : String(localized: "Choose Icons…") }
 
     private var naturalWidth: CGFloat {
-        let accessories = (touchSized ? 2 : 1) + (itemWidths.isEmpty ? 0 : 1)
+        let tools = showTools ? (itemWidths.isEmpty ? 1 : 2) : 0
+        let accessories = tools + (touchSized ? 1 : 0)
         let content: CGFloat
         if itemWidths.isEmpty {
             let font = NSFont.preferredFont(forTextStyle: .body)
@@ -76,7 +94,8 @@ struct OverflowPanelLayout: Equatable {
         } else {
             content = itemWidths.reduce(0, +)
         }
-        return content + CGFloat(accessories) * slot + 2 * (Self.glassInset + Self.endPadding) + Self.dividerWidth
+        let divider = accessories > 0 ? Self.dividerWidth : 0
+        return content + CGFloat(accessories) * slot + 2 * (Self.glassInset + Self.endPadding) + divider
     }
 
     func width(available: CGFloat) -> CGFloat {
@@ -94,9 +113,9 @@ struct OverflowPanelLayout: Equatable {
 }
 
 extension OverflowPanelLayout {
-    @MainActor init(items: [MenuBarItem], touchSized: Bool, hasFeedback: Bool) {
+    @MainActor init(items: [MenuBarItem], touchSized: Bool, hasFeedback: Bool, showTools: Bool = false) {
         self.init(itemWidths: items.map { OverflowItemView.cellWidth(for: $0, slot: Self.slot(touchSized: touchSized)) },
-                  touchSized: touchSized, hasFeedback: hasFeedback)
+                  touchSized: touchSized, hasFeedback: hasFeedback, showTools: showTools)
     }
 }
 
@@ -110,14 +129,15 @@ struct OverflowPanelView: View {
     let onResize: (CGFloat?) -> Void
 
     @Environment(\.layoutDirection) private var layoutDirection
+    @AppStorage(OverflowPanelControl.showToolsKey) private var showTools = false
     @FocusState private var nativeFocus: OverflowPanelControl?
 
     private var items: [MenuBarItem] { store.overflowItems }
     private var layout: OverflowPanelLayout {
-        .init(items: items, touchSized: store.usesAppHiding, hasFeedback: presentation.feedback != nil)
+        .init(items: items, touchSized: store.usesAppHiding, hasFeedback: presentation.feedback != nil, showTools: showTools)
     }
     private var controls: [OverflowPanelControl] {
-        OverflowPanelControl.ordered(itemIDs: items.map(\.id), includesClose: store.usesAppHiding)
+        OverflowPanelControl.ordered(itemIDs: items.map(\.id), showTools: showTools, includesClose: store.usesAppHiding)
     }
 
     var body: some View {
@@ -140,7 +160,11 @@ struct OverflowPanelView: View {
         .onChange(of: presentation.showsKeyboardFocus) { updateFocus() }
         .onChange(of: controls) { _, controls in
             if let selection = presentation.keyboardSelection, !controls.contains(selection) {
-                presentation.keyboardSelection = .layout
+                // When only icons remain, let the next key resolve a vanished
+                // selection. Return must not open another app in its place.
+                let fallback = OverflowPanelControl.fallback(in: controls)
+                if case .item = fallback { presentation.showsKeyboardFocus = false }
+                else { presentation.keyboardSelection = fallback }
             }
         }
         .onChange(of: layout) { _, _ in onResize(nil) }
@@ -189,12 +213,15 @@ struct OverflowPanelView: View {
                 } else {
                     iconButtons.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Divider().frame(width: OverflowPanelLayout.dividerWidth, height: 18)
-                if !items.isEmpty {
-                    accessory("Edit Layout…", symbol: "slider.horizontal.3", control: .layout, action: showLayout)
+                if showTools || store.usesAppHiding {
+                    Divider().frame(width: OverflowPanelLayout.dividerWidth, height: 18)
                 }
-                accessory("Settings…", symbol: "gearshape", control: .settings, action: showSettings)
-                    .keyboardShortcut(",", modifiers: .command)
+                if showTools {
+                    if !items.isEmpty {
+                        accessory("Edit Layout…", symbol: "slider.horizontal.3", control: .layout, action: showLayout)
+                    }
+                    accessory("Settings…", symbol: "gearshape", control: .settings, action: showSettings)
+                }
                 if store.usesAppHiding {
                     accessory("Close", symbol: "xmark", control: .close, action: onClose)
                 }

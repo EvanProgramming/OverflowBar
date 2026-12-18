@@ -20,8 +20,9 @@ final class PermissionManager: ObservableObject {
     private let checkScreenRecording: () -> Bool
     private let registerApplication: (URL) -> Void
     private let promptForAccessibility: () -> Void
-    private let accessibilityPollInterval: Duration
-    private var accessibilityPoll: Task<Void, Never>?
+    private let guide: PermissionGuiding
+    private let pollInterval: Duration
+    private var poll: Task<Void, Never>?
 
     init(
         checkAccessibility: @escaping () -> Bool = { AXIsProcessTrusted() },
@@ -40,17 +41,19 @@ final class PermissionManager: ObservableObject {
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
             _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
         },
-        accessibilityPollInterval: Duration = .seconds(1)
+        guide: PermissionGuiding? = nil,
+        pollInterval: Duration = .milliseconds(500)
     ) {
         self.checkAccessibility = checkAccessibility
         self.checkScreenRecording = checkScreenRecording
         self.registerApplication = registerApplication
         self.promptForAccessibility = promptForAccessibility
-        self.accessibilityPollInterval = accessibilityPollInterval
+        self.guide = guide ?? PermissionGuide()
+        self.pollInterval = pollInterval
         refresh()
     }
 
-    deinit { accessibilityPoll?.cancel() }
+    deinit { poll?.cancel() }
 
     func refresh() {
         verifyAccessibility()
@@ -58,62 +61,66 @@ final class PermissionManager: ObservableObject {
         if screenRecordingGranted != granted { screenRecordingGranted = granted }
     }
 
-    func requestAccessibility() {
-        guard prepareAccessibilityRequest() else { return }
-        promptForAccessibility()
-    }
-
     @discardableResult
     func verifyAccessibility() -> Bool {
         if checkAccessibility() {
             if accessibilityStatus != .enabled { accessibilityStatus = .enabled }
-            accessibilityPoll?.cancel()
-            accessibilityPoll = nil
         } else if accessibilityStatus == .enabled {
             accessibilityStatus = .idle
         }
         return accessibilityGranted
     }
 
-    private func prepareAccessibilityRequest() -> Bool {
-        guard !verifyAccessibility() else { return false }
-
-        // The system prompt looks up the bundle identifier in Launch Services.
-        registerApplication(Bundle.main.bundleURL)
-        accessibilityPoll?.cancel()
-        accessibilityStatus = .waiting
-        accessibilityPoll = Task { [weak self, accessibilityPollInterval] in
-            for _ in 0..<60 {
-                do { try await Task.sleep(for: accessibilityPollInterval) }
-                catch { return }
-                guard !Task.isCancelled, let self else { return }
-                if self.verifyAccessibility() { return }
-            }
-            self?.accessibilityStatus = .unavailable
-            self?.accessibilityPoll = nil
-        }
-        return true
-    }
-
-    func requestScreenRecording() {
+    func request(_ permission: GuidedPermission) {
         refresh()
-        guard !screenRecordingGranted else { return }
-        hasRequestedScreenRecording = true
-        SCShareableContent.getWithCompletionHandler { _, _ in
-            Task { @MainActor in self.refresh() }
+        switch permission {
+        case .accessibility:
+            guard !accessibilityGranted else { return }
+            registerApplication(Bundle.main.bundleURL)
+        case .screenRecording:
+            if #available(macOS 27, *) { return }
+            guard !screenRecordingGranted else { return }
+            hasRequestedScreenRecording = true
+        }
+
+        stopGuidance()
+        if permission == .accessibility { accessibilityStatus = .waiting }
+        let opened = guide.open(permission)
+        if !opened {
+            // Keep the native prompt available if the Settings URL fails.
+            switch permission {
+            case .accessibility: promptForAccessibility()
+            case .screenRecording:
+                SCShareableContent.getWithCompletionHandler { [weak self] _, _ in
+                    Task { @MainActor in self?.refresh() }
+                }
+            }
+        }
+        poll = Task { [weak self, pollInterval] in
+            for _ in 0..<120 {
+                do { try await Task.sleep(for: pollInterval) }
+                catch { return }
+                guard let self, !Task.isCancelled else { return }
+                if permission == .accessibility { self.verifyAccessibility() }
+                else { self.refresh() }
+                let granted = permission == .accessibility ? self.accessibilityGranted : self.screenRecordingGranted
+                if granted || (opened && !self.guide.followSettings()) {
+                    self.stopGuidance(returnToApp: granted)
+                    return
+                }
+            }
+            self?.stopGuidance()
         }
     }
 
-    func openAccessibilitySettings() {
-        _ = prepareAccessibilityRequest()
-        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    func stopGuidance(returnToApp: Bool = false) {
+        poll?.cancel()
+        poll = nil
+        guide.dismiss(returnToApp: returnToApp)
+        if accessibilityStatus == .waiting { accessibilityStatus = .unavailable }
     }
 
     func revealCurrentApplication() {
         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
     }
-
-    func openScreenRecordingSettings() { open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") }
-
-    private func open(_ url: String) { guard let url = URL(string: url) else { return }; NSWorkspace.shared.open(url) }
 }

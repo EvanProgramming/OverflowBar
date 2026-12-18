@@ -25,8 +25,43 @@ final class OverflowPanelTests: XCTestCase {
         }
     }
 
+    func testDefaultPanelLeavesNoSpaceOrKeyboardStopsForHiddenTools() {
+        let row = OverflowPanelLayout(itemWidths: [40], touchSized: false, hasFeedback: false)
+        XCTAssertEqual(row.width(available: 1280), 40 + 2 * (OverflowPanelLayout.endPadding + OverflowPanelLayout.glassInset))
+        XCTAssertEqual(OverflowPanelControl.ordered(itemIDs: ["a"], showTools: false, includesClose: false), [.item("a")])
+        XCTAssertEqual(OverflowPanelControl.ordered(itemIDs: [], showTools: false, includesClose: false), [.layout])
+        XCTAssertEqual(OverflowPanelControl.ordered(itemIDs: [], showTools: true, includesClose: false), [.layout, .settings])
+        let touch = OverflowPanelLayout(itemWidths: [40], touchSized: true, hasFeedback: false)
+        XCTAssertEqual(touch.width(available: 1280), row.width(available: 1280) + touch.slot + OverflowPanelLayout.dividerWidth)
+        XCTAssertEqual(OverflowPanelControl.ordered(itemIDs: ["a"], showTools: false, includesClose: true), [.item("a"), .close])
+    }
+
+    @MainActor
+    func testSettingsShortcutWorksWithHiddenToolsButDoesNotStealKeysOnHover() throws {
+        let state = OverflowPanelPresentationState()
+        let shortcut = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: 0, windowNumber: 0, context: nil, characters: ",", charactersIgnoringModifiers: ",",
+            isARepeat: false, keyCode: UInt16(kVK_ANSI_Comma)))
+        let controls = OverflowPanelControl.ordered(itemIDs: ["icon"], showTools: false, includesClose: false)
+        XCTAssertFalse(state.handleKey(shortcut, controls: controls, rightToLeft: false) { _, _ in XCTFail() })
+        state.keyboardSelection = .item("icon")
+        var activated: OverflowPanelControl?
+        XCTAssertTrue(state.handleKey(shortcut, controls: controls, rightToLeft: false) { control, _ in activated = control })
+        XCTAssertEqual(activated, .settings)
+    }
+
+    @MainActor
+    func testHidingToolsWhileFocusedDoesNotOpenTheFirstIcon() {
+        let state = OverflowPanelPresentationState()
+        state.keyboardSelection = .settings
+        XCTAssertTrue(state.handleKey(key(kVK_Return), controls: [.item("other")], rightToLeft: false) { _, _ in
+            XCTFail("A hidden button must not trigger another action")
+        })
+        XCTAssertEqual(state.keyboardSelection, .item("other"))
+    }
+
     func testEmptyPanelFitsOneLabeledActionAndItsSettingsButton() {
-        let empty = OverflowPanelLayout(itemWidths: [], touchSized: false, hasFeedback: false)
+        let empty = OverflowPanelLayout(itemWidths: [], touchSized: false, hasFeedback: false, showTools: true)
         let width = empty.width(available: 1280)
         let titleWidth = (empty.emptyActionTitle as NSString).size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .body)]).width
         XCTAssertGreaterThan(width, titleWidth + empty.slot + 32)
@@ -59,7 +94,11 @@ final class OverflowPanelTests: XCTestCase {
         XCTAssertEqual(appIcon, .init(width: 18, height: 18))
         let rail = OverflowPanelLayout(itemWidths: [wide.width + 8, 32], touchSized: false, hasFeedback: false)
         XCTAssertFalse(rail.scrolls(at: rail.width(available: 1280)))
-        XCTAssertTrue(rail.scrolls(at: rail.width(available: 180)))
+        XCTAssertFalse(rail.scrolls(at: rail.width(available: 180)))
+        XCTAssertTrue(rail.scrolls(at: rail.width(available: 150)))
+        var withTools = rail
+        withTools.showTools = true
+        XCTAssertTrue(withTools.scrolls(at: withTools.width(available: 180)))
     }
 
     @MainActor
@@ -77,7 +116,7 @@ final class OverflowPanelTests: XCTestCase {
     func testReturnDoesNotActivateAnotherAppIfTheFocusedExtraDisappears() {
         let state = OverflowPanelPresentationState()
         state.keyboardSelection = .item("gone")
-        let controls = OverflowPanelControl.ordered(itemIDs: ["other"], includesClose: false)
+        let controls = OverflowPanelControl.ordered(itemIDs: ["other"], showTools: true, includesClose: false)
         XCTAssertTrue(state.handleKey(key(kVK_Return), controls: controls, rightToLeft: false) { _, _ in
             XCTFail("A vanished extra must never dispatch the click to a different app")
         })
@@ -88,7 +127,7 @@ final class OverflowPanelTests: XCTestCase {
     func testFiveIconShelfNavigatesAndOpensSettingsWithoutAFocusedButton() {
         let panel = OverflowPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         let state = OverflowPanelPresentationState()
-        let controls = OverflowPanelControl.ordered(itemIDs: ["a", "b", "c", "d", "e"], includesClose: false)
+        let controls = OverflowPanelControl.ordered(itemIDs: ["a", "b", "c", "d", "e"], showTools: true, includesClose: false)
         state.keyboardSelection = controls.first
         XCTAssertFalse(state.showsKeyboardFocus)
         var activated: OverflowPanelControl?
@@ -106,7 +145,7 @@ final class OverflowPanelTests: XCTestCase {
 
     @MainActor
     func testShelfKeyboardSecondaryActionAndModifierRouting() {
-        let controls = OverflowPanelControl.ordered(itemIDs: ["a", "b"], includesClose: true)
+        let controls = OverflowPanelControl.ordered(itemIDs: ["a", "b"], showTools: true, includesClose: true)
         let state = OverflowPanelPresentationState()
         var activated: OverflowPanelControl?
         var button: CGMouseButton?

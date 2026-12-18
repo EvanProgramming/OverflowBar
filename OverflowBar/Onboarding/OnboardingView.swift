@@ -89,6 +89,7 @@ struct OnboardingView: View {
 
 /// A safe practice surface. No discovery, capture, or changes to the real menu bar.
 private struct MenuBarDemo: View {
+    @AppStorage(OverflowPanelControl.showToolsKey) private var showTools = false
     @State private var open = false
     @State private var hasInteracted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -140,9 +141,11 @@ private struct MenuBarDemo: View {
                         ForEach(["headphones", "cloud", "moon.fill", "music.note", "paperplane"], id: \.self) { icon in
                             Image(systemName: icon).frame(width: 36)
                         }
-                        Divider().frame(width: OverflowPanelLayout.dividerWidth, height: 18)
-                        Image(systemName: "slider.horizontal.3").frame(width: 36)
-                        Image(systemName: "gearshape").frame(width: 36)
+                        if showTools {
+                            Divider().frame(width: OverflowPanelLayout.dividerWidth, height: 18)
+                            Image(systemName: "slider.horizontal.3").frame(width: 36)
+                            Image(systemName: "gearshape").frame(width: 36)
+                        }
                     }
                     .padding(.horizontal, OverflowPanelLayout.endPadding)
                     .font(.system(size: 15, weight: .medium))

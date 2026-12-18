@@ -8,9 +8,9 @@ Click the illustrated menu bar in **OverflowBar Setup** to try opening and closi
 
 <p><img src="assets/setup-example.png" width="536" alt="OverflowBar Setup with a sample second row above the required Accessibility and optional Live Icon Previews controls"></p>
 
-1. Click **Enable…** beside **Accessibility**. In System Settings, turn on OverflowBar. Use **⌘Tab** to return to setup.
-2. On macOS 15 and 26, you can also enable **Live Icon Previews**. The [Screen Recording permission](PERMISSIONS.md#screen--system-audio-recording) is optional.
-3. When macOS confirms Accessibility access, click **Continue** to open **Menu Bar Layout**. Closing required setup quits OverflowBar without changing your layout.
+1. Click **Enable…** beside **Accessibility**. System Settings opens with a floating guide. Drag the OverflowBar icon into the list, then approve the change if asked. If OverflowBar is already listed, turn it on. If macOS shows an app picker, use **+** to select OverflowBar.
+2. When macOS confirms access, the guide closes and you return to setup. On macOS 15 and 26, you can also click **Enable…** beside **Live Icon Previews** to open the optional [Screen Recording guide](PERMISSIONS.md#screen--system-audio-recording).
+3. Click **Continue** to open **Menu Bar Layout**. Closing required setup quits OverflowBar without changing your layout.
 
 After setup, opening OverflowBar from Applications opens the editor. At login it runs in the background. If Accessibility access is lost, OverflowBar pauses and asks you to restore access.
 
@@ -28,7 +28,9 @@ On macOS 15 and 26, each eligible icon has its own destination. In the macOS 27 
 
 Click the two-row OverflowBar symbol. Click an icon to open its original menu, popover, or action. Use the arrow keys to move, Return to open, Shift-Return or secondary click for an alternate action, and Escape to dismiss. Longer rows scroll horizontally. On supported macOS 27 touch displays, tap to open or touch and hold for a secondary action.
 
-<p><img src="assets/second-row-redesign.png" width="440" alt="The Liquid Glass second row over a sample desktop with five icons, Edit Layout, and Settings"></p>
+Right-click the OverflowBar symbol for **Edit Layout…** and **Settings…**. To put those buttons in the row as shown below, enable **Show Edit Layout and Settings in the second row** in **Settings → General**.
+
+<p><img src="assets/second-row-redesign.png" width="440" alt="The Liquid Glass second row with five icons and the optional Edit Layout and Settings buttons"></p>
 
 The row uses Liquid Glass on macOS 26 and later and a translucent material on macOS 15. Reduce Transparency and Increase Contrast give it an opaque background. Reduce Motion turns off the reveal animation.
 

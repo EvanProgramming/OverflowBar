@@ -54,7 +54,8 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         panel.onShelfKey = { [weak self] event in
             guard let self, self.closeWorkItem == nil else { return false }
             let items = self.store.overflowItems
-            let controls = OverflowPanelControl.ordered(itemIDs: items.map(\.id), includesClose: self.store.usesAppHiding)
+            let controls = OverflowPanelControl.ordered(itemIDs: items.map(\.id), showTools: self.showTools,
+                                                        includesClose: self.store.usesAppHiding)
             return self.presentation.handleKey(event, controls: controls,
                                                rightToLeft: self.presentation.rightToLeft) { control, button in
                 switch control {
@@ -89,6 +90,8 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             }
         }
     }
+
+    private var showTools: Bool { UserDefaults.standard.bool(forKey: OverflowPanelControl.showToolsKey) }
 
     private var firstControl: OverflowPanelControl {
         store.overflowItems.first.map { .item($0.id) } ?? .layout
@@ -214,8 +217,8 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         let usableFrame = usableFrame(for: screen)
         guard !usableFrame.isNull, usableFrame.width > 0, usableFrame.height > 0 else { return false }
 
-        let layout = OverflowPanelLayout(items: store.overflowItems,
-                                         touchSized: store.usesAppHiding, hasFeedback: presentation.feedback != nil)
+        let layout = OverflowPanelLayout(items: store.overflowItems, touchSized: store.usesAppHiding,
+                                         hasFeedback: presentation.feedback != nil, showTools: showTools)
         let width = layout.width(available: usableFrame.width)
         let height = max(layout.rowHeight, measuredHeight ?? 0)
         let size = NSSize(width: width, height: height)

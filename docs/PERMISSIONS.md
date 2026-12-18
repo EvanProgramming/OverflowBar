@@ -6,13 +6,15 @@ You manage OverflowBar’s permissions in System Settings. The permissions shown
 
 Accessibility is required to identify, arrange, and open supported menu bar items. In the [source build](DEVELOPMENT.md), **Continue** stays disabled until macOS confirms access. If you turn off Accessibility later, OverflowBar pauses and keeps your saved layout.
 
-In setup, click **Enable…** next to **Accessibility**. In **System Settings → Privacy & Security**, add or enable the installed OverflowBar application under **Accessibility**. On macOS 27.0–27.2, look for **Device Control and Data Access**. Return to OverflowBar and click **Continue**.
+In the source build, click **Enable…** next to **Accessibility** in setup. This opens **System Settings → Privacy & Security** with a floating guide. Drag the icon from the guide into the list to add the copy of OverflowBar you're running. If it's already there, turn it on. You can also use the **+** button to choose the app. Approve any macOS confirmation, then click **Continue** in setup.
+
+On macOS 27.0–27.2, look for **Device Control and Data Access**. On macOS 27.3 and later, follow the [system app picker](https://support.apple.com/en-us/149699) under **System & App Protection Override**. You can close the guide and click **Open Settings…** in setup to try again.
 
 ## Screen & System Audio Recording
 
 On macOS 15 and 26, optional Screen Recording enables live status-icon previews. OverflowBar can also display available application icons. The macOS 27 preview uses application artwork and skips this permission. Preview captures stay in bounded memory on your Mac and are not uploaded.
 
-Open **System Settings → Privacy & Security → Screen & System Audio Recording** and enable OverflowBar. macOS may require you to quit and reopen the app after changing this permission.
+Click **Enable…** beside **Live Icon Previews** to open **System Settings → Privacy & Security → Screen & System Audio Recording**. In the source build, drag the icon from the guide into the top list, or turn on OverflowBar there if it's already listed. macOS may require you to quit and reopen the app after changing this permission.
 
 ## After replacing a local build
 
