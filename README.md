@@ -48,7 +48,7 @@ Change your selection in **Settings → Menu Bar**. While hiding is on, new elig
 
 ## Layout editor
 
-In the [source build](docs/DEVELOPMENT.md), try the second row in [OverflowBar Setup](docs/USAGE.md), then enable Accessibility to continue. Click or drag an icon in **Menu Bar Layout**, or tick its **Second Row** checkbox. Choose **Apply** to save your changes or **Discard** to undo them.
+In the [source build](docs/DEVELOPMENT.md), try the second row in [OverflowBar Setup](docs/USAGE.md), then enable Accessibility to continue. Click or drag an icon in **Menu Bar Layout**, or tick its **Second Row** checkbox. Choose **Apply** to hide the selected icons from the menu bar or **Discard** to undo your changes.
 
 <p align="center">
   <a href="docs/assets/layout-preview.png"><img src="docs/assets/layout-preview.png" width="600" alt="Menu Bar Layout preview with Mail in the menu bar and Shortcuts and Music in the second row" /></a>

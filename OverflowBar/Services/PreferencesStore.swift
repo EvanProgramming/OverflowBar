@@ -83,7 +83,12 @@ final class PreferencesStore {
         get { defaults.object(forKey: "knownNativeItemsV15") as? [String] }
         set { defaults.set(newValue, forKey: "knownNativeItemsV15") }
     }
-    var nativeSelectionMigrationPending: Bool { !defaults.bool(forKey: "didResolveNativeSelectionV15") }
+    var nativeSelectionMigrationPending: Bool {
+        // A saved empty row is intentional. Only infer a group for older installs.
+        defaults.object(forKey: "selectedNativeItemsV15") == nil &&
+            !defaults.bool(forKey: "didResolveNativeSelectionV15") &&
+            (defaults.object(forKey: "selectedMenuBarItems") != nil || defaults.bool(forKey: v15MigrationKey))
+    }
     func importNativeSelection(resolvedIDs: Set<String>, observedGroup: [String]) {
         guard nativeSelectionMigrationPending, selectedNativeItems.isEmpty else { return }
         let legacy = defaults.stringArray(forKey: "selectedMenuBarItems")

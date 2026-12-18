@@ -1,6 +1,6 @@
 # macOS 27 preview
 
-OverflowBar uses macOS 27’s per-app Menu Bar switches. Open **Edit Layout…**, assign apps to **Second Row**, enable hiding, and click **Apply**. To show an app’s icons again, choose **Menu Bar** as its destination and click **Apply**. [Apple’s Menu Bar settings guide](https://support.apple.com/guide/mac-help/mchlad96d366/mac)
+OverflowBar uses macOS 27’s per-app Menu Bar switches. Open **Edit Layout…**, assign apps to **Second Row**, and click **Apply**. To show an app’s icons again, choose **Menu Bar** as its destination and click **Apply**. [Apple’s Menu Bar settings guide](https://support.apple.com/guide/mac-help/mchlad96d366/mac)
 
 When upgrading from macOS 15 or 26, choose which apps belong in the second row on macOS 27. OverflowBar keeps your earlier per-icon choices for use on those older versions.
 

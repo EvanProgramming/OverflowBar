@@ -34,7 +34,7 @@ macOS can retain a grant for an older local app signature. Follow [After replaci
 
 ## OverflowBar does not hide icons on macOS 27 or later
 
-The v1.5 release leaves icons in the menu bar on macOS 27. In the [source preview](../RELEASE_NOTES_MACOS27.md), choose **Edit Layout…**, assign the apps to the second row, enable hiding, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
+The v1.5 release leaves icons in the menu bar on macOS 27. In the [source preview](../RELEASE_NOTES_MACOS27.md), choose **Edit Layout…**, assign the apps to the second row, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
 
 ## Frequently asked questions
 

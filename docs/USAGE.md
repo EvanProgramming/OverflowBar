@@ -17,8 +17,8 @@ After setup, opening OverflowBar from Applications opens the editor. At login it
 ## Arrange the second row
 
 1. In the editor, click an icon in the preview or drag it between **Menu Bar** and **Second Row**. You can also use its **Second Row** checkbox or select it with the arrow keys and press Return.
-2. Adding the first icon to an empty row selects **Hide originals in the menu bar**. Clear that checkbox if you want to keep the original icons visible too.
-3. Choose **Apply** (⌘Return) or **Discard**. The real menu bar only changes when you apply the draft. To make more changes later, right-click the OverflowBar symbol and choose **Edit Layout…**.
+2. Choose **Apply** (⌘Return) to hide the originals of the icons in **Second Row**. Choose **Discard** to leave the menu bar unchanged.
+3. To bring an icon back, move it to **Menu Bar** and click **Apply**. To reopen the editor later, right-click the OverflowBar symbol and choose **Edit Layout…**.
 
 <p><img src="assets/layout-preview.png" width="540" alt="Music and Shortcuts selected in the layout editor, with Mail still in the menu bar"></p>
 
@@ -37,7 +37,7 @@ The row uses Liquid Glass on macOS 26 and later and a translucent material on ma
 ## Preferences and recovery
 
 - Choose **Settings…** from the status menu or press **⌘,** in an OverflowBar window. **General** contains login, pointer reveal, setup, and update controls. **Permissions** shows the access used on your version of macOS. **About OverflowBar** in the status menu opens the standard Mac About panel.
-- Use **Layout Actions** in the editor to retry hiding or reveal the originals. Use **Cancel** to stop an operation. On macOS 27, choose **Restore Originals** to undo any visibility changes already made. To clear the selection and restore the menu bar, choose **Reset Icon Selection…** and confirm. A normal quit restores the managed icons and retains your choices.
+- Use **Layout Actions** to reveal the originals temporarily. Choose **Retry Hiding** or relaunch OverflowBar to hide them again. Use **Cancel** to stop an operation. On macOS 27, choose **Restore Originals** to undo any visibility changes already made. To clear the selection and restore the menu bar, choose **Reset Icon Selection…** and confirm. A normal quit restores the managed icons and retains your choices.
 - On macOS 27, interrupted restoration can also be recovered from **System Settings → Menu Bar**. [macOS 27 preview notes](../RELEASE_NOTES_MACOS27.md)
 
 [Installation](INSTALLATION.md) · [Permissions](PERMISSIONS.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Privacy](../PRIVACY.md)

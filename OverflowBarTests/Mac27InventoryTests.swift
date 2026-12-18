@@ -152,13 +152,14 @@ final class Mac27InventoryTests: XCTestCase {
     }
 
     @MainActor
-    func testMac27SelectionIsSavedOnlyWhenApplied() throws {
+    func testMac27SelectionIsSavedOnlyWhenApplied() async throws {
         let suite = "OverflowBarTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = PreferencesStore(defaults: defaults)
-        let store = MenuBarItemStore(preferences: preferences, engine: Mac27MenuBarEngine())
         let record = item()
+        let engine = AppHidingTestEngine(items: [record])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine)
         let icon = MenuBarItem(id: record.id, title: record.title, ownerName: "Example",
                                bundleIdentifier: record.bundleIdentifier, frame: .zero, axElement: nil,
                                supportsPressAction: false)
@@ -170,6 +171,8 @@ final class Mac27InventoryTests: XCTestCase {
         XCTAssertTrue(preferences.mac27HiddenApplications.isEmpty)
 
         store.applyMenuBarChanges()
+        for _ in 0..<100 where store.nativeOperationInProgress { await Task.yield() }
+        XCTAssertEqual(engine.appliedSelections, [["com.example.bar"]])
         XCTAssertEqual(store.hiddenApplications, ["com.example.bar"])
         XCTAssertEqual(preferences.mac27HiddenApplications, ["com.example.bar"])
 
@@ -178,6 +181,8 @@ final class Mac27InventoryTests: XCTestCase {
         XCTAssertEqual(store.hiddenApplications, ["com.example.bar"])
 
         store.applyMenuBarChanges()
+        for _ in 0..<100 where store.nativeOperationInProgress { await Task.yield() }
+        XCTAssertEqual(engine.appliedSelections, [["com.example.bar"], []])
         XCTAssertTrue(store.hiddenApplications.isEmpty)
     }
 

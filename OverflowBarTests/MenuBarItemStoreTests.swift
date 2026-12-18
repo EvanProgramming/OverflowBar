@@ -73,7 +73,7 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertTrue(engine.appliedSelections.isEmpty)
     }
 
-    func testFirstEditorChoiceSuggestsHidingOnlyUntilTheDraftIsReversed() throws {
+    func testApplyingFirstSelectionAlwaysHidesOriginalsAndReversingDraftDoesNothing() async throws {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
         let engine = StoreTestEngine(items: [item("first"), item("second")])
@@ -82,18 +82,21 @@ final class MenuBarItemStoreTests: XCTestCase {
         let first = try XCTUnwrap(store.items.first)
         let second = try XCTUnwrap(store.items.last)
 
-        store.setSelected(first, selected: true, defaultToHidingOriginals: true)
-        XCTAssertTrue(store.pendingHidingEnabled)
+        store.setSelected(first, selected: true)
         XCTAssertTrue(store.canApplyMenuBarChanges)
-        store.setSelected(first, selected: false, defaultToHidingOriginals: true)
+        store.setSelected(first, selected: false)
         XCTAssertFalse(store.hasPendingMenuBarChanges)
-        store.setSelected(first, selected: true, defaultToHidingOriginals: true)
-        store.setPendingHidingEnabled(false)
-        store.setSelected(second, selected: true, defaultToHidingOriginals: true)
-        XCTAssertFalse(store.pendingHidingEnabled)
+        store.setSelected(first, selected: true)
+        store.setSelected(second, selected: true)
         XCTAssertFalse(preferences.layoutManagementEnabled)
         XCTAssertTrue(preferences.selectedNativeItems.isEmpty)
         XCTAssertEqual(engine.applyCount, 0)
+
+        store.applyMenuBarChanges()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.appliedSelections, [[first.id, second.id]])
+        XCTAssertEqual(preferences.selectedNativeItems, [first.id, second.id])
+        XCTAssertTrue(preferences.layoutManagementEnabled)
     }
 
     func testLosingAccessPausesDiscoveryAndActionsWithoutDiscardingDraft() async throws {
@@ -112,7 +115,6 @@ final class MenuBarItemStoreTests: XCTestCase {
         store.applyMenuBarChanges()
         store.retryHidingSelectedIcons()
         store.revealOriginals()
-        store.configureSelection([], hideSelectedIcons: false)
         store.restoreAllAndDisable()
         var response: MenuBarActivationResult?
         store.activate(second) { response = $0 }
@@ -161,17 +163,70 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertTrue(preferences.layoutManagementEnabled)
     }
 
+    func testFreshLayoutDoesNotHideIconsBasedOnDividerPosition() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let engine = StoreTestEngine(items: [item("existing")] + layoutControls)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        store.refresh()
+        await waitUntil { engine.discoverCount == 2 }
+        XCTAssertTrue(store.selectedIDs.isEmpty)
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+    }
+
+    func testLegacySelectionHidesOnImportAndClearedRowStaysEmptyAfterRelaunch() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(["saved"], forKey: "selectedMenuBarItems")
+        let engine = StoreTestEngine(items: [item("saved")] + layoutControls)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        store.refresh()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.appliedSelections, [["saved"]])
+
+        store.setSelected(try XCTUnwrap(store.items.first), selected: false)
+        store.applyMenuBarChanges()
+        await waitUntil { !store.nativeOperationInProgress }
+        let relaunched = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        relaunched.refresh()
+        relaunched.refresh()
+        await waitUntil { engine.discoverCount == 4 }
+        XCTAssertTrue(relaunched.selectedIDs.isEmpty)
+        XCTAssertFalse(relaunched.layoutManagementEnabled)
+        XCTAssertEqual(engine.appliedSelections, [["saved"], []])
+    }
+
+    func testSavedLayoutHidesDespiteLegacyOptOutAndCanRetryAfterReveal() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["saved"]
+        preferences.layoutManagementEnabled = false
+        let engine = StoreTestEngine(items: [item("saved")] + layoutControls)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+
+        store.refresh()
+        store.refresh()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.appliedSelections, [["saved"]])
+
+        store.revealOriginals()
+        await waitUntil { !store.nativeOperationInProgress }
+        XCTAssertFalse(store.groupHidden)
+        XCTAssertTrue(store.canRetryHiding)
+        store.retryHidingSelectedIcons()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.appliedSelections, [["saved"], [], ["saved"]])
+        XCTAssertTrue(preferences.layoutManagementEnabled)
+    }
+
     func testAccessLostDuringLayoutCanResumeAfterConfirmation() async {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
         preferences.selectedNativeItems = ["first"]
-        let controls = ["OverflowBarHiddenSection", "OverflowBarControlItem"].map { name in
-            var control = item(name)
-            control.accessibilityIdentifier = name
-            control.isOwnControl = true
-            return control
-        }
-        let engine = StoreTestEngine(items: [item("first")] + controls)
+        let engine = StoreTestEngine(items: [item("first")] + layoutControls)
         engine.waitForCancel = true
         let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
 
@@ -304,6 +359,44 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertFalse(store.canApplyMenuBarChanges)
     }
 
+    func testMac27RecoversInterruptedSwitchesBeforeHidingSavedApps() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let app = "com.example.music"
+        preferences.mac27HiddenApplications = [app]
+        let engine = AppHidingTestEngine(items: [item("music", bundle: app)])
+        engine.hasPendingRestoration = true
+        let store = MenuBarItemStore(preferences: preferences, engine: engine)
+        store.startMonitoring()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.appliedSelections, [[], [app]])
+    }
+
+    func testMac27HidesSavedAppsAsTheyAppearAndRespectsRestoreOriginals() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let app = "com.example.music"
+        let other = "com.example.other"
+        preferences.mac27HiddenApplications = [app, other]
+        let engine = AppHidingTestEngine(items: [item("music", bundle: app)])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine)
+        store.refresh()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.appliedSelections, [[app]])
+
+        engine.items.append(item("other", bundle: other))
+        store.refresh()
+        await waitUntil { engine.applyCount == 2 }
+        store.revealOriginals()
+        await waitUntil { !store.nativeOperationInProgress }
+        let beforeRefresh = engine.discoverCount
+        store.refresh()
+        await waitUntil { engine.discoverCount > beforeRefresh }
+        XCTAssertEqual(engine.appliedSelections, [[app], [app, other], []])
+        XCTAssertFalse(store.groupHidden)
+        XCTAssertTrue(store.canRetryHiding)
+    }
+
     func testMac27ShelfUsesAppliedAppLocationsWithLegacyIconPreferences() throws {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
@@ -318,7 +411,7 @@ final class MenuBarItemStoreTests: XCTestCase {
         let own = item("overflowbar|control", bundle: "com.overflowbar.mac26.v6")
         preferences.selectedNativeItems = [legacyID, first.id]
         preferences.mac27HiddenApplications = [selectedBundle, "com.apple.controlcenter", "com.overflowbar.mac26.v6"]
-        let store = MenuBarItemStore(preferences: preferences, engine: Mac27MenuBarEngine())
+        let store = MenuBarItemStore(preferences: preferences, engine: AppHidingTestEngine(items: []))
         store.updateInventory([legacy, own, protected, second, first])
 
         XCTAssertEqual(store.overflowItems.map(\.id), [first.id, second.id])
@@ -346,13 +439,12 @@ final class MenuBarItemStoreTests: XCTestCase {
 
         let new = try XCTUnwrap(store.items.first { $0.id == "new" })
         store.setSelected(new, selected: true)
-        store.setPendingHidingEnabled(false)
         XCTAssertTrue(store.hasPendingMenuBarChanges)
 
         store.discardMenuBarChanges()
 
         XCTAssertEqual(store.pendingSelectionIDs, ["original"])
-        XCTAssertTrue(store.pendingHidingEnabled)
+        XCTAssertTrue(store.layoutManagementEnabled)
         XCTAssertFalse(store.hasPendingMenuBarChanges)
         XCTAssertEqual(preferences.selectedNativeItems, ["original"])
         XCTAssertTrue(engine.appliedSelections.isEmpty)
@@ -374,7 +466,7 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertEqual(store.unavailablePreviewIDs, ["selected"])
     }
 
-    func testTurningHidingOffInSettingsWaitsForApply() async {
+    func testRemovingLastIconRestoresOriginalOnlyAfterApply() async throws {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
         preferences.selectedNativeItems = ["original"]
@@ -382,9 +474,10 @@ final class MenuBarItemStoreTests: XCTestCase {
         let engine = StoreTestEngine(items: [item("original")])
         let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
         engine.visibility?(true)
+        store.updateInventory(engine.items)
+        store.setSelected(try XCTUnwrap(store.items.first), selected: false)
 
-        store.setPendingHidingEnabled(false)
-        XCTAssertFalse(store.pendingHidingEnabled)
+        XCTAssertTrue(store.pendingSelectionIDs.isEmpty)
         XCTAssertTrue(store.layoutManagementEnabled)
         XCTAssertTrue(store.groupHidden)
         XCTAssertTrue(preferences.layoutManagementEnabled)
@@ -393,6 +486,8 @@ final class MenuBarItemStoreTests: XCTestCase {
         store.applyMenuBarChanges()
         await waitUntil { engine.applyCount == 1 }
         XCTAssertEqual(engine.appliedSelections, [[]])
+        XCTAssertTrue(preferences.selectedNativeItems.isEmpty)
+        XCTAssertFalse(store.canRetryHiding)
         XCTAssertFalse(store.groupHidden)
         XCTAssertFalse(preferences.layoutManagementEnabled)
     }
@@ -408,7 +503,6 @@ final class MenuBarItemStoreTests: XCTestCase {
         engine.visibility?(false)
         store.setLayoutManagementEnabled(false)
         store.setLayoutManagementEnabled(true)
-        store.configureSelection(["selected"], hideSelectedIcons: true)
         XCTAssertEqual(engine.cancelCount, 0)
         XCTAssertEqual(store.layoutOperationMessage, "Hiding icons is unavailable on this macOS version.")
         XCTAssertFalse(store.layoutManagementEnabled)
@@ -420,6 +514,15 @@ final class MenuBarItemStoreTests: XCTestCase {
     private func makePreferences() -> (PreferencesStore, String) {
         let suite = "OverflowBarTests.\(UUID().uuidString)"
         return (PreferencesStore(defaults: UserDefaults(suiteName: suite)!), suite)
+    }
+
+    private var layoutControls: [EngineItemRecord] {
+        ["OverflowBarHiddenSection", "OverflowBarControlItem"].map { name in
+            var control = item(name)
+            control.accessibilityIdentifier = name
+            control.isOwnControl = true
+            return control
+        }
     }
 
     private func item(_ id: String?, title: String = "Example", bundle: String = "com.example.app") -> EngineItemRecord {
@@ -436,10 +539,11 @@ final class MenuBarItemStoreTests: XCTestCase {
 }
 
 @MainActor
-private final class StoreTestEngine: MenuBarEngine {
+class StoreTestEngine: MenuBarEngine {
     var items: [EngineItemRecord]
     private(set) var records: [EngineItemRecord] = []
     private(set) var appliedSelections: [[String]] = []
+    private(set) var discoverCount = 0
     private(set) var applyCount = 0
     private(set) var captureCount = 0
     private(set) var activationCount = 0
@@ -454,7 +558,11 @@ private final class StoreTestEngine: MenuBarEngine {
     var recoveryRequired: (() -> Void)?
 
     init(items: [EngineItemRecord]) { self.items = items }
-    func discover() async throws -> [EngineItemRecord] { records = items; return items }
+    func discover() async throws -> [EngineItemRecord] {
+        discoverCount += 1
+        records = items
+        return items
+    }
     func apply(selected: [String], hidden: Bool, automatic: Bool) async throws {
         applyCount += 1
         activeApplies += 1
@@ -474,4 +582,11 @@ private final class StoreTestEngine: MenuBarEngine {
         return .activated
     }
     func cancel() { cancelCount += 1; applyContinuation?.resume(); applyContinuation = nil; visibility?(false) }
+}
+
+@MainActor
+final class AppHidingTestEngine: StoreTestEngine, AppHidingEngine {
+    var hasPendingRestoration = false
+    func restoreForQuit() async {}
+    func openSettings() {}
 }

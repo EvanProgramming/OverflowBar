@@ -1,7 +1,13 @@
 import AppKit
 import ApplicationServices
 
-@MainActor final class Mac27MenuBarEngine: MenuBarEngine {
+@MainActor protocol AppHidingEngine: MenuBarEngine {
+    var hasPendingRestoration: Bool { get }
+    func restoreForQuit() async
+    func openSettings()
+}
+
+@MainActor final class Mac27MenuBarEngine: AppHidingEngine {
     private let worker = EngineWorkerClient()
     private lazy var journal = Mac27SwitchJournal(
         url: URL.applicationSupportDirectory.appendingPathComponent("OverflowBar/MenuBarSwitchRecovery.json")
@@ -19,7 +25,6 @@ import ApplicationServices
     private var manuallyRevealed: Set<MenuBarSwitchTarget> = []
     private var switchTargetsBySource: [String: MenuBarSwitchTarget] = [:]
     private(set) var records: [EngineItemRecord] = []
-    var selectedApplications: Set<String> = []
     var visibility: ((Bool) -> Void)?
     var message: ((String) -> Void)?
     var progress: ((String?) -> Void)?
@@ -53,7 +58,7 @@ import ApplicationServices
             visibility?(!journal.pending.isEmpty)
         }
         do {
-            try await applySwitches(hidden: hidden, automatic: automatic)
+            try await applySwitches(selected: selected, hidden: hidden, automatic: automatic)
         } catch {
             await finishSettingsSession()
             throw error
@@ -61,9 +66,9 @@ import ApplicationServices
         await finishSettingsSession()
     }
 
-    private func applySwitches(hidden: Bool, automatic: Bool) async throws {
+    private func applySwitches(selected: [String], hidden: Bool, automatic: Bool) async throws {
         if !automatic { manuallyRevealed.removeAll() }
-        let wanted = hidden ? selectedApplications : []
+        let wanted = hidden ? Set(selected) : []
         switchTargetsBySource = switchTargetsBySource.filter {
             wanted.contains($0.key) && journal.pending.contains($0.value)
         }

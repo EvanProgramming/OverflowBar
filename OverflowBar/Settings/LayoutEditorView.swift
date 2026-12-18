@@ -30,18 +30,7 @@ struct LayoutEditorView: View {
     }
 
     private func changeSelection(_ item: MenuBarItem, selected: Bool) {
-        store.setSelected(item, selected: selected, defaultToHidingOriginals: true)
-    }
-
-    private var hidingControl: some View {
-        Toggle(isOn: Binding(get: { store.pendingHidingEnabled }, set: store.setPendingHidingEnabled)) {
-            Text("Hide originals in the menu bar")
-        }
-        .toggleStyle(.checkbox)
-        .disabled(!store.canManageHiding || store.nativeOperationInProgress ||
-                  (!store.pendingHidingEnabled && store.pendingSelectionIDs.isEmpty))
-        .help(store.canManageHiding ? "OverflowBar restores the originals when you quit." :
-              "This version of macOS keeps the original icons visible.")
+        store.setSelected(item, selected: selected)
     }
 
     @ViewBuilder
@@ -84,7 +73,6 @@ struct LayoutEditorView: View {
                 Spacer()
                 Button("Cancel", action: store.cancelOperation)
             } else {
-                hidingControl
                 Spacer()
                 Button("Discard", action: store.discardMenuBarChanges)
                     .disabled(!store.hasPendingMenuBarChanges || store.nativeOperationInProgress)
