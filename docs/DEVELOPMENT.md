@@ -3,10 +3,10 @@
 ## Requirements
 
 - macOS 15 or later
-- Xcode 26; CI verifies the Xcode 26 toolchain
+- Xcode 26 or later. CI uses Xcode 26. Use Xcode 27 to build native macOS 27 touch controls.
 - The OverflowBar Xcode project and its resolved Swift packages
 
-The current macOS 26.4 host passed an XCTest suite and native-fixture checks recorded in the [v1.5 release report](RELEASE_CHECKS_V1.5.md). Physical macOS 15 and Intel machines were not available for that release audit. A successful build is not evidence of native menu-bar behavior.
+The v1.5 audit ran XCTest and native-fixture checks on macOS 26.4. Current macOS 27 verification is recorded in the v1.6.0 release notes. [v1.5 release report](RELEASE_CHECKS_V1.5.md) · [v1.6.0 release notes](../RELEASE_NOTES.md)
 
 ## Open or build
 

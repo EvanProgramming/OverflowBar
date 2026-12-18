@@ -32,9 +32,9 @@ Refresh the icon list and try again. If OverflowBar can’t confirm that the con
 
 macOS can retain a grant for an older local app signature. Follow [After replacing a local build](PERMISSIONS.md#after-replacing-a-local-build) and remove only the stale OverflowBar entry.
 
-## OverflowBar does not hide icons on macOS 27 or later
+## OverflowBar does not hide icons on macOS 27
 
-In the [macOS 27 preview](../RELEASE_NOTES_MACOS27.md), choose **Edit Layout…**, assign the apps to the second row, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**.
+OverflowBar 1.6.0 supports macOS 27. Choose **Edit Layout…**, assign the apps to **Second Row**, and click **Apply**. OverflowBar needs an identifiable per-app switch in System Settings. If restoring icons fails, reopen OverflowBar to retry or restore the switch under **System Settings → Menu Bar**. [macOS 27 support and recovery](../RELEASE_NOTES_MACOS27.md)
 
 ## Frequently asked questions
 

@@ -43,7 +43,7 @@ Activation resolves its source again, delivers a supported Accessibility press o
 
 Preferences store selected item identities and the desired hidden state. The app distinguishes requested layout from realized macOS visibility. Quitting reveals the originals without deleting saved choices. The capture panel refreshes only while visible. Permission denial is shown explicitly.
 
-The macOS 27 preview discovers icons through MenuBarAgent and uses the per-app Menu Bar switch in System Settings. It records switches before changing them so it can restore them on quit or on the next launch after an interruption. The authenticated worker runs click delivery on a dedicated serial queue and verifies the hit target before posting input. See the [preview notes](../RELEASE_NOTES_MACOS27.md) and [physical validation checklist](NATIVE_VALIDATION.md).
+On macOS 27, OverflowBar discovers icons through MenuBarAgent and uses the per-app Menu Bar switch in System Settings. It records switches before changing them so it can restore them on quit or on the next launch after an interruption. The authenticated worker runs click delivery on a dedicated serial queue and verifies the hit target before posting input. [macOS 27 support notes](../RELEASE_NOTES_MACOS27.md) · [Physical validation checklist](NATIVE_VALIDATION.md)
 
 ## Related guides
 

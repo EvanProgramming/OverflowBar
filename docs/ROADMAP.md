@@ -4,7 +4,7 @@ This roadmap describes possible work, not guaranteed delivery dates. macOS menu-
 
 ## Reliability and distribution
 
-- [ ] Broader physical coverage across macOS 15 and 26, Intel and Apple silicon, display layouts, notches, and auto-hidden menu bars
+- [ ] Broader physical coverage across macOS 15, 26, and 27, Intel and Apple silicon, display layouts, notches, and auto-hidden menu bars
 - [ ] Complete third-party app and permission-state acceptance
 - [ ] Record 100 activation cycles and a two-hour soak
 - [ ] Clean-install smoke test for each release
@@ -22,9 +22,9 @@ This roadmap describes possible work, not guaranteed delivery dates. macOS menu-
 
 ## Current limits and non-goals
 
-- The v1.5 release already ships a universal arm64/x86_64 binary.
-- macOS 15 is the deployment target; physical macOS 15 and Intel acceptance remains unverified.
-- The [macOS 27 source preview](../RELEASE_NOTES_MACOS27.md) uses per-app switches. Full physical validation remains open.
+- OverflowBar ships a universal arm64/x86_64 binary.
+- macOS 15 is the deployment target. Physical macOS 15 and Intel testing remains open.
+- macOS 27 support is verified. Additional hardware and display testing is tracked above. [macOS 27 support](../RELEASE_NOTES_MACOS27.md)
 - The app uses private macOS capture APIs, which remain compatibility and release-validation risks.
 - The project does not ask users to disable System Integrity Protection, upload screen captures or usage telemetry, or replace macOS Control Center.
 

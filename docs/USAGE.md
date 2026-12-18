@@ -20,7 +20,7 @@ After setup, opening OverflowBar from Applications opens the editor. At login it
 
 <p><img src="assets/layout-preview.png" width="540" alt="Music and Shortcuts selected in the layout editor, with Mail still in the menu bar"></p>
 
-On macOS 15 and 26, each eligible icon has its own destination. In the macOS 27 preview, each choice covers all the icons for one app. You can still open the controls individually.
+On macOS 15 and 26, each eligible icon has its own destination. On macOS 27, each choice covers all the icons for one app. You can still open the controls individually.
 
 ## Open an icon
 
@@ -36,6 +36,6 @@ The row uses Liquid Glass on macOS 26 and later and a translucent material on ma
 
 - Choose **Settings…** from the status menu or press **⌘,** in an OverflowBar window. **General** contains login, pointer reveal, setup, and update controls. **Permissions** shows the access used on your version of macOS. **About OverflowBar** in the status menu opens the standard Mac About panel.
 - Use **Layout Actions** to reveal the originals temporarily. Choose **Retry Hiding** or relaunch OverflowBar to hide them again. Use **Cancel** to stop an operation. On macOS 27, choose **Restore Originals** to undo any visibility changes already made. To clear the selection and restore the menu bar, choose **Reset Icon Selection…** and confirm. A normal quit restores the managed icons and retains your choices.
-- On macOS 27, interrupted restoration can also be recovered from **System Settings → Menu Bar**. [macOS 27 preview notes](../RELEASE_NOTES_MACOS27.md)
+- On macOS 27, interrupted restoration can also be recovered from **System Settings → Menu Bar**. [macOS 27 support and recovery](../RELEASE_NOTES_MACOS27.md)
 
 [Installation](INSTALLATION.md) · [Permissions](PERMISSIONS.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Privacy](../PRIVACY.md)

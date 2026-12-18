@@ -3,6 +3,7 @@
 ## Get started
 
 - [Install and check compatibility](INSTALLATION.md)
+- [Set up and use OverflowBar on macOS 27](../RELEASE_NOTES_MACOS27.md)
 - [Choose, open, and restore icons](USAGE.md)
 - [Understand and manage permissions](PERMISSIONS.md)
 - [Troubleshooting and frequently asked questions](TROUBLESHOOTING.md)

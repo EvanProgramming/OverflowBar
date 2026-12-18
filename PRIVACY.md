@@ -6,7 +6,7 @@ OverflowBar processes menu-bar layout and item captures locally. It does not sen
 
 Accessibility identifies menu-bar controls and supports arrangement and activation. Native menu-bar operations can post mouse events and temporarily move and restore the pointer. Operations are bounded, cancellable, and cleaned up after failure.
 
-Screen & System Audio Recording enables point-in-time captures of selected status-item windows. Captures stay in bounded memory, are not uploaded, and are not kept as screenshot history. The recyclable capture helper contains the system's private-capture leak.
+On macOS 15 and 26, Screen & System Audio Recording enables point-in-time captures of selected status-item windows. On macOS 27, the second row uses app icons. Captures stay in bounded memory, are not uploaded, and are not kept as screenshot history. The recyclable capture helper contains the system's private-capture leak.
 
 Permission denial is shown in setup and settings. Unknown controls are not guessed or clicked. The app uses private macOS APIs to support off-screen menu-bar windows; operating-system changes can affect compatibility.
 

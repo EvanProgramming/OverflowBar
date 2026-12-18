@@ -12,7 +12,7 @@ On macOS 27.0–27.2, look for **Device Control and Data Access**. On macOS 27.3
 
 ## Screen & System Audio Recording
 
-On macOS 15 and 26, optional Screen Recording enables live status-icon previews. OverflowBar can also display available application icons. The macOS 27 preview uses application artwork and skips this permission. Preview captures stay in bounded memory on your Mac and are not uploaded.
+On macOS 15 and 26, optional Screen Recording enables live status-icon previews. OverflowBar can also display available application icons. On macOS 27, the second row uses app artwork. Preview captures stay in bounded memory on your Mac and are not uploaded.
 
 Click **Enable…** beside **Live Icon Previews** to open **System Settings → Privacy & Security → Screen & System Audio Recording**. In the source build, drag the icon from the guide into the top list, or turn on OverflowBar there if it's already listed. macOS may require you to quit and reopen the app after changing this permission.
 

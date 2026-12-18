@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.0/OverflowBar-1.6.0.dmg"><img src="assets/download.svg" width="220" alt="Download OverflowBar for macOS (.dmg)" /></a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.0</a> &nbsp;·&nbsp; macOS 15 and 26 &nbsp;·&nbsp; Apple silicon and Intel</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.0</a> &nbsp;·&nbsp; macOS 15, 26, and 27 &nbsp;·&nbsp; Apple silicon and Intel</sub>
 </p>
 
 <p align="center">
@@ -54,7 +54,7 @@ Click or drag an icon in **Menu Bar Layout**, or tick its **Second Row** checkbo
   <sub>Menu Bar Layout editor</sub>
 </p>
 
-Right-click the OverflowBar symbol and choose **Edit Layout…** to return to this window. On macOS 15 and 26, you can move individual icons. The [macOS 27 preview](RELEASE_NOTES_MACOS27.md) groups icons by app.
+Right-click the OverflowBar symbol and choose **Edit Layout…** to return to this window. On macOS 15 and 26, you can move individual icons. OverflowBar is verified on macOS 27, where it groups icons by app. [macOS 27 support](RELEASE_NOTES_MACOS27.md)
 
 ### Keyboard shortcuts
 
@@ -72,7 +72,7 @@ Right-click the OverflowBar symbol and choose **Edit Layout…** to return to th
 <details>
 <summary><strong>Why does OverflowBar request Screen Recording?</strong></summary>
 
-On macOS 15 and 26, this optional permission lets OverflowBar show live status icons, such as a sync indicator. You can still hide and open icons using Accessibility alone. The macOS 27 preview uses app artwork. Icon previews and layout choices stay on your Mac.
+On macOS 15 and 26, this optional permission lets OverflowBar show live status icons, such as a sync indicator. You can still hide and open icons using Accessibility alone. On macOS 27, the second row uses app artwork. Icon previews and layout choices stay on your Mac.
 
 [Manage permissions](docs/PERMISSIONS.md) · [Privacy](PRIVACY.md)
 

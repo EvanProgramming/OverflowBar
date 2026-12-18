@@ -6,11 +6,11 @@ Menu-bar behavior varies by macOS release, display setup, and source application
 
 Search existing reports and reproduce on the latest release when possible. Include the macOS and OverflowBar versions, Mac and display setup, source app, expected and actual behavior, and exact steps. Remove private menu-bar or screen content from screenshots and logs.
 
-If icons are hidden unexpectedly, open **Edit Layout…** from the OverflowBar menu and choose **Layout Actions → Reset Icon Selection…**. In the published v1.5.1 release, use **Settings → More → Reset Icon Selection**. Quitting OverflowBar also reveals icons and preserves your saved selection.
+If icons are hidden unexpectedly, open **Edit Layout…** from the OverflowBar menu and choose **Layout Actions → Reset Icon Selection…**. In v1.5.1, use **Settings → More → Reset Icon Selection**. Quitting OverflowBar also reveals icons and preserves your saved selection.
 
 ## Build and test
 
-Use macOS 15 or later and Xcode 26. Follow [Development](docs/DEVELOPMENT.md) for the project layout, Debug build, XCTest, helper tests, and native acceptance requirements.
+Use macOS 15 or later and Xcode 26 or later. Build with Xcode 27 to test native macOS 27 touch controls. Follow [Development](docs/DEVELOPMENT.md) for the project layout, Debug build, XCTest, helper tests, and native acceptance requirements.
 
 ## Pull requests
 

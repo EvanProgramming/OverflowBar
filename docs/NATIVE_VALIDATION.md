@@ -6,16 +6,16 @@ Run macOS XCTest, Debug and universal Release builds, `scripts/check-native-engi
 
 Helper tests must demonstrate authenticated ad-hoc discovery, rejection of mismatched code, nonempty live native-window enumeration, separate capture service embedding and exactly-once completion. Policy tests cover ambiguous/cross-row matches, layout minimization, shared deadlines, payload/scale validation, migration and native-response observation. Imported circuit-breaker tests preserve upstream thresholds.
 
-## Physical GUI matrix — required on macOS 15 and 26.4
+## Physical GUI matrix on macOS 15, 26, and 27
 
 - Select actual native fixture and third-party icons; confirm originals disappear while protected system controls remain visible.
-- Open the second row. Compare recognizable captured previews against the originals, not app-icon fallbacks or generic grids.
+- On macOS 15 and 26, compare captured live previews in the second row with the original icons. On macOS 27, check app icons and verify that the per-app switches hide and restore the correct icons.
 - Activate the native menu, popover, toggle, disappearing item and a real Electron tray item. Confirm the intended owner responds and no unrelated menu opens.
-- Close native menus and confirm original order is restored. Uncertain states must remain accessible with an explanation.
+- Close native menus and confirm the original layout is restored. On macOS 27, check that temporarily revealed icons hide again after the menu closes. Uncertain states must remain accessible with an explanation.
 - Exercise denied/regranted permissions, helper interruption/recycling, upgrade, relaunch, Safe Reset and quit.
 - Exercise sleep/wake, new app launches, mixed-scale and negative/overlapping displays, notches, Spaces, fullscreen and menu-bar auto-hide.
 - Require 100 complete panel/activation cycles, then a two-hour soak. Record real fixture action counters and resource samples. No hangs, stuck mouse state, growing caches or repeated repair loop are acceptable.
 
 ## Current evidence
 
-The local host is macOS 26.4. Authenticated worker and policy XCTest checks are recorded in the implementation ledger. Real capture/activation requires explicit permission grants to the installed app. The v1.5.0 release report records macOS 15 physical GUI coverage and the complete cycle/soak matrix as not tested. They were waived for this release and remain open validation work; no claim that the full physical matrix passed should be made.
+OverflowBar 1.6.0 support on macOS 27 has been verified. The broader physical matrix above tracks additional hardware, app, display, and long-run testing. The v1.5.0 release report records its macOS 26.4 checks and the coverage gaps for that release. [v1.6.0 release notes](../RELEASE_NOTES.md) · [v1.5.0 release report](RELEASE_CHECKS_V1.5.md)

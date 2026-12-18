@@ -23,7 +23,7 @@ To remove the app:
 
 ## First launch and permissions
 
-The community release is ad-hoc signed and not notarized. If macOS blocks the official release, follow Apple's [Open Anyway instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). Accessibility enables arrangement and activation. Screen Recording enables live previews. Homebrew cannot grant macOS privacy permissions for you; see [Permissions](PERMISSIONS.md).
+The community release is ad-hoc signed and not notarized. If macOS blocks the official release, follow Apple's [Open Anyway instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac). Accessibility enables arrangement and activation. On macOS 15 and 26, optional Screen Recording enables live previews. Homebrew cannot grant macOS privacy permissions for you; see [Permissions](PERMISSIONS.md).
 
 ## Maintainer release checks
 
