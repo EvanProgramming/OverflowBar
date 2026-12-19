@@ -5,7 +5,7 @@ cask "overflowbar" do
   url "https://github.com/EvanProgramming/OverflowBar/releases/download/v#{version}/OverflowBar-#{version}.dmg"
   name "OverflowBar"
   desc "Menu bar utility with native icon management and a second row"
-  homepage "https://github.com/EvanProgramming/OverflowBar"
+  homepage "https://overflowbar.top/"
 
   depends_on macos: :sequoia
 
