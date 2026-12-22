@@ -4,7 +4,7 @@ require "pathname"
 require "uri"
 
 root = Pathname.new(__dir__).parent
-documents = [root / "README.md", root / "CONTRIBUTING.md"] + (root / "docs").glob("*.md")
+documents = root.glob("README*.md") + [root / "CONTRIBUTING.md"] + (root / "docs").glob("*.md")
 failures = []
 
 documents.each do |document|

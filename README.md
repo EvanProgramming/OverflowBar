@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://overflowbar.top/">Website</a> &nbsp;·&nbsp;
+  <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
   <a href="https://overflowbar.top/zh/">中文官网</a> &nbsp;·&nbsp;
   <a href="assets/overflowbar-demo.gif">Demo</a> &nbsp;·&nbsp;
   <a href="#installation">Install</a> &nbsp;·&nbsp;
@@ -44,6 +45,8 @@ The community build uses an ad-hoc signature and hasn’t been notarized. If mac
 1. Try the second row in **OverflowBar Setup**, then allow **Accessibility** so OverflowBar can move icons and open their menus.
 2. In **Menu Bar Layout**, move the icons you want into **Second Row** and click **Apply**.
 3. Click the OverflowBar symbol in the menu bar to open the second row. Click an icon to open the app’s own menu or popover.
+
+If OverflowBar freed up space in your menu bar, a [star on GitHub](https://github.com/EvanProgramming/OverflowBar) helps other Mac users find it.
 
 ## Layout editor
 
