@@ -10,6 +10,12 @@ On macOS 15 and 26, Screen & System Audio Recording enables point-in-time captur
 
 Permission denial is shown in setup and settings. Unknown controls are not guessed or clicked. The app uses private macOS APIs to support off-screen menu-bar windows; operating-system changes can affect compatibility.
 
+## Optional GitHub link
+
+The layout editor can show a dismissible **Star on GitHub** link once, after ten successful second-row opens across at least three days. OverflowBar counts opens and days locally, up to those limits. It keeps only the most recent day until the third day and records no icon names for this feature. Once the link appears, the counters are cleared and only a flag that the link was shown remains.
+
+These counts stay on your Mac. Clicking the link opens the project in your browser. OverflowBar never checks your GitHub account or stars a project for you.
+
 ## Network access
 
 Sparkle contacts the configured GitHub release feed to check for signed updates. The updater asks before installing. OverflowBar does not send captures or item choices with these checks.

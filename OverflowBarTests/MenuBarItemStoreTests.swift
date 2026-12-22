@@ -5,6 +5,109 @@ import XCTest
 
 @MainActor
 final class MenuBarItemStoreTests: XCTestCase {
+    func testOnlyConfirmedSecondRowOpensCountTowardTheGitHubInvitation() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        preferences.selectedNativeItems = ["selected"]
+        let engine = StoreTestEngine(items: [item("selected")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        let icon = try XCTUnwrap(store.overflowItems.first)
+        for outcome in [MenuBarActivationResult.unavailable, .unobserved, .manualFallback,
+                        .awaitingManualInterface, .itemChanged, .activated] {
+            engine.activationResult = outcome
+            await withCheckedContinuation { done in
+                store.activate(icon) { _ in done.resume() }
+            }
+        }
+        XCTAssertEqual(defaults.integer(forKey: "successfulSecondRowOpens"), 1)
+    }
+
+    func testGitHubInvitationStopsCountingAndForgetsTheDayOnceEligible() throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let today = Calendar.current.startOfDay(for: Date())
+        let yesterday = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -1, to: today))
+        let lastWeek = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -7, to: today))
+        for _ in 0..<15 { preferences.recordSuccessfulSecondRowOpen(on: lastWeek) }
+        XCTAssertEqual(defaults.integer(forKey: "successfulSecondRowOpens"), 10)
+        XCTAssertFalse(preferences.takeGitHubInvitation())
+        preferences.recordSuccessfulSecondRowOpen(on: yesterday)
+        preferences.recordSuccessfulSecondRowOpen(on: lastWeek)
+        XCTAssertEqual(defaults.integer(forKey: "secondRowActiveDays"), 2)
+        preferences.recordSuccessfulSecondRowOpen(on: today)
+        XCTAssertNil(defaults.object(forKey: "lastSecondRowDay"))
+        let eligible = defaults.persistentDomain(forName: suite) as NSDictionary?
+        preferences.recordSuccessfulSecondRowOpen(on: today.addingTimeInterval(86400 * 5))
+        XCTAssertEqual(defaults.persistentDomain(forName: suite) as NSDictionary?, eligible)
+    }
+
+    func testOpeningLayoutOffersGitHubOnlyOnceAfterTenOpensOnThreeDays() throws {
+        let (preferences, suite) = makePreferences()
+        let frameName = "OverflowBar.InvitationTest." + UUID().uuidString
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            NSWindow.removeFrame(usingName: frameName)
+        }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        preferences.selectedNativeItems = ["selected"]
+        let engine = StoreTestEngine(items: [item("selected")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        let permissions = PermissionManager(checkAccessibility: { true }, registerApplication: { _ in }, promptForAccessibility: {})
+        let controller = LayoutWindowController(store: store, permissions: permissions, frameAutosaveName: frameName) {}
+        defer { controller.close() }
+        let today = Date()
+        for day in [-2, -1, 0, 0, 0, 0, 0, 0, 0] {
+            preferences.recordSuccessfulSecondRowOpen(on: try XCTUnwrap(Calendar.current.date(byAdding: .day, value: day, to: today)))
+        }
+        controller.showWindow(nil)
+        XCTAssertFalse(store.showsGitHubInvitation)
+        XCTAssertFalse(defaults.bool(forKey: "didOfferGitHubStar"))
+        controller.close()
+        preferences.recordSuccessfulSecondRowOpen(on: today)
+        XCTAssertFalse(defaults.bool(forKey: "didOfferGitHubStar"))
+        controller.showWindow(nil)
+        XCTAssertTrue(store.showsGitHubInvitation)
+        XCTAssertTrue(defaults.bool(forKey: "didOfferGitHubStar"))
+        XCTAssertNil(defaults.object(forKey: "successfulSecondRowOpens"))
+        XCTAssertNil(defaults.object(forKey: "secondRowActiveDays"))
+        controller.showWindow(nil)
+        XCTAssertTrue(store.showsGitHubInvitation)
+        controller.close()
+        controller.showWindow(nil)
+        XCTAssertFalse(store.showsGitHubInvitation)
+        let relaunched = PreferencesStore(defaults: defaults)
+        relaunched.recordSuccessfulSecondRowOpen(on: today.addingTimeInterval(86400))
+        XCTAssertNil(defaults.object(forKey: "successfulSecondRowOpens"))
+    }
+
+    func testGitHubInvitationWaitsForAnUninterruptedLayoutVisit() throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(10, forKey: "successfulSecondRowOpens")
+        defaults.set(3, forKey: "secondRowActiveDays")
+        preferences.selectedNativeItems = ["selected"]
+        let engine = StoreTestEngine(items: [item("selected")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        store.lastActivationError = "Try again"
+        store.prepareLayoutVisit()
+        XCTAssertFalse(store.showsGitHubInvitation)
+        store.dismissActivationFeedback()
+        store.setSelected(try XCTUnwrap(store.items.first), selected: false)
+        store.prepareLayoutVisit()
+        XCTAssertFalse(store.showsGitHubInvitation)
+        store.discardMenuBarChanges()
+        // The permission gate may open setup. Merely showing a link must never invoke it.
+        store.hasMenuBarAccess = { XCTFail("Unexpected permission check"); return false }
+        store.prepareLayoutVisit()
+        XCTAssertTrue(store.showsGitHubInvitation)
+    }
+
     func testPermissionAndInventoryChangesPreserveLayoutWindowSize() async throws {
         let (preferences, suite) = makePreferences()
         let frameName = "OverflowBar.WindowTest." + UUID().uuidString
@@ -547,6 +650,7 @@ class StoreTestEngine: MenuBarEngine {
     private(set) var applyCount = 0
     private(set) var captureCount = 0
     private(set) var activationCount = 0
+    var activationResult: MenuBarActivationResult = .activated
     private(set) var maximumConcurrentApplies = 0
     private var activeApplies = 0
     var waitForCancel = false
@@ -579,7 +683,7 @@ class StoreTestEngine: MenuBarEngine {
     }
     func activate(_ id: String, button: CGMouseButton) async -> MenuBarActivationResult {
         activationCount += 1
-        return .activated
+        return activationResult
     }
     func cancel() { cancelCount += 1; applyContinuation?.resume(); applyContinuation = nil; visibility?(false) }
 }
