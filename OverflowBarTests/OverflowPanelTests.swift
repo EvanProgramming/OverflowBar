@@ -6,6 +6,27 @@ import XCTest
 
 final class OverflowPanelTests: XCTestCase {
     @MainActor
+    func testInvitationCanBeTabbedToWithoutChangingArrowNavigation() {
+        let state = OverflowPanelPresentationState()
+        state.invitation = .star
+        state.keyboardSelection = .item("icon")
+        var activated: OverflowPanelControl?
+        func press(_ code: Int) {
+            let controls = OverflowPanelControl.ordered(itemIDs: ["icon"], showTools: false, includesClose: false,
+                                                        hasInvitation: state.invitation != nil)
+            _ = state.handleKey(key(code), controls: controls, rightToLeft: false) { control, _ in activated = control }
+        }
+        press(kVK_RightArrow)
+        XCTAssertEqual(state.keyboardSelection, .item("icon"))
+        press(kVK_Tab)
+        press(kVK_Return)
+        XCTAssertEqual(activated, .invitationPrimary)
+        press(kVK_Tab)
+        press(kVK_Space)
+        XCTAssertEqual(activated, .invitationDismiss)
+    }
+
+    @MainActor
     func testEitherAccessibilityPreferenceReplacesGlassAndTranslucentMaterials() throws {
         XCTAssertFalse(MenuBarMaterial(reduceTransparency: false, contrast: .standard).isOpaque)
         for (reduce, contrast) in [(true, ColorSchemeContrast.standard), (false, .increased), (true, .increased)] {

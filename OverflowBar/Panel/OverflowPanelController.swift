@@ -30,6 +30,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
     private var measuredHeight: CGFloat?
     var onDismissRequested: (() -> Void)?
     var onVisibilityChanged: ((Bool) -> Void)?
+    var onViewRecap: (() -> Void)?
 
     init(store: MenuBarItemStore, showLayout: @escaping () -> Void, showSettings: @escaping () -> Void) {
         self.store = store
@@ -55,7 +56,8 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             guard let self, self.closeWorkItem == nil else { return false }
             let items = self.store.overflowItems
             let controls = OverflowPanelControl.ordered(itemIDs: items.map(\.id), showTools: self.showTools,
-                                                        includesClose: self.store.usesAppHiding)
+                                                        includesClose: self.store.usesAppHiding,
+                                                        hasInvitation: self.presentation.invitation != nil)
             return self.presentation.handleKey(event, controls: controls,
                                                rightToLeft: self.presentation.rightToLeft) { control, button in
                 switch control {
@@ -64,6 +66,8 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
                 case .layout: editLayout()
                 case .settings: openSettings()
                 case .close: self.close()
+                case .invitationPrimary: self.respondToInvitation(accept: true)
+                case .invitationDismiss: self.respondToInvitation(accept: false)
                 }
             }
         }
@@ -71,6 +75,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             store: store, presentation: presentation,
             showLayout: editLayout, showSettings: openSettings,
             onClose: { [weak self] in self?.close() },
+            onInvitation: { [weak self] in self?.respondToInvitation(accept: $0) },
             onActivate: { [weak self] item, button in self?.activate(item, button: button) },
             onResize: { [weak self] height in
                 guard let self, self.presentation.isPresented, let anchor = self.anchorButton else { return }
@@ -98,7 +103,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
     }
 
     func toggle(relativeTo button: NSStatusBarButton) { panel.isVisible ? close() : show(relativeTo: button) }
-    func show(relativeTo button: NSStatusBarButton, takeKeyboardFocus: Bool = true) {
+    func show(relativeTo button: NSStatusBarButton, takeKeyboardFocus: Bool = true, userInitiated: Bool = true) {
         guard store.hasMenuBarAccess() else { return }
         let wasClosing = closeWorkItem != nil
         closeWorkItem?.cancel()
@@ -113,6 +118,10 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         anchorButton = button
         measuredHeight = nil
         presentation.feedback = nil
+        presentation.linkFailed = false
+        let canInvite = userInitiated && takeKeyboardFocus && !store.overflowItems.isEmpty &&
+            !store.nativeOperationInProgress && store.lastActivationError == nil && !store.hasPendingMenuBarChanges
+        presentation.invitation = canInvite ? store.usage.invitation() : nil
         presentation.showsKeyboardFocus = takeKeyboardFocus && NSApp.currentEvent?.type == .keyDown
         presentation.keyboardSelection = takeKeyboardFocus ? firstControl : nil
         guard positionPanel(relativeTo: button) else { return }
@@ -122,6 +131,9 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         onVisibilityChanged?(true)
         DispatchQueue.main.async { [weak self] in
             guard let self, self.panel.isVisible, self.closeWorkItem == nil else { return }
+            if let invitation = self.presentation.invitation {
+                self.store.usage.didShow(invitation)
+            }
             withAnimation(self.reduceMotion ? nil : .spring(duration: 0.32, bounce: 0.13)) {
                 self.presentation.isPresented = true
             } completion: {
@@ -154,7 +166,29 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    private func respondToInvitation(accept: Bool) {
+        guard let invitation = presentation.invitation else { return }
+        if accept {
+            switch invitation {
+            case .recap:
+                close()
+                onViewRecap?()
+                return
+            case .star, .reminder:
+                guard store.usage.openGitHub(using: { NSWorkspace.shared.open($0) }) else {
+                    presentation.linkFailed = true
+                    return
+                }
+                close()
+                return
+            }
+        }
+        presentation.invitation = nil
+        presentation.keyboardSelection = firstControl
+    }
+
     private func activate(_ item: MenuBarItem, button: CGMouseButton) {
+        presentation.invitation = nil
         guard !store.nativeOperationInProgress else {
             presentation.feedback = "A menu bar action is in progress. Try again when it finishes."
             return
@@ -218,7 +252,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         guard !usableFrame.isNull, usableFrame.width > 0, usableFrame.height > 0 else { return false }
 
         let layout = OverflowPanelLayout(items: store.overflowItems, touchSized: store.usesAppHiding,
-                                         hasFeedback: presentation.feedback != nil, showTools: showTools)
+                                         hasFeedback: presentation.expanded, showTools: showTools)
         let width = layout.width(available: usableFrame.width)
         let height = max(layout.rowHeight, measuredHeight ?? 0)
         let size = NSSize(width: width, height: height)

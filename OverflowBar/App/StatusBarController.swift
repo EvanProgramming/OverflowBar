@@ -6,6 +6,7 @@ final class StatusBarController: NSObject {
     private var dividerItem: NSStatusItem?
     private let store: MenuBarItemStore
     private let panelController: OverflowPanelController
+    private var reviewWindow: YearReviewWindow?
     private let showLayout: () -> Void
     private let showSettings: () -> Void
     private let showAbout: () -> Void
@@ -50,6 +51,7 @@ final class StatusBarController: NSObject {
         super.init()
 
         configureControlActions()
+        panelController.onViewRecap = { [weak self] in self?.showYearInReview() }
         store.onControlsRecoveryRequested = { [weak self] in self?.recoverControls() }
         store.onShowPanelRequested = { [weak self] in self?.showPanel() }
         store.onLayoutStateChanged = { [weak self] in self?.updateDivider() }
@@ -164,6 +166,9 @@ final class StatusBarController: NSObject {
             item.isEnabled = enabled
         }
         add("Edit Layout…", #selector(editLayoutFromMenu))
+        if store.usage.recap() != nil {
+            add("Year in Review…", #selector(showYearInReview))
+        }
         add("Settings…", #selector(openSettingsFromMenu), key: ",")
         menu.addItem(.separator())
         add("Restore Originals", #selector(restoreFromMenu),
@@ -176,13 +181,26 @@ final class StatusBarController: NSObject {
         menu.popUp(positioning: nil, at: location, in: nil)
     }
 
+    @objc private func showYearInReview() {
+        let date = Date()
+        guard let activity = store.usage.recap(on: date) else { return }
+        reviewWindow?.close()
+        let controller = YearReviewWindow(usage: store.usage, activity: activity, date: date)
+        reviewWindow = controller
+        controller.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        store.usage.didShow(.recap(activity.year), on: date)
+    }
+
     @objc private func editLayoutFromMenu() { showLayout() }
     @objc private func showAboutFromMenu() { showAbout() }
     @objc private func openSettingsFromMenu() { showSettings() }
     @objc private func restoreFromMenu() { store.revealOriginals() }
     @objc private func quitFromMenu() { NSApp.terminate(nil) }
 
-    func showPanel() { if let button = statusItem.button { panelController.show(relativeTo: button) } }
+    func showPanel(userInitiated: Bool = true) {
+        if let button = statusItem.button { panelController.show(relativeTo: button, userInitiated: userInitiated) }
+    }
 
     @objc private func togglePanel() {
         guard store.hasMenuBarAccess() else { return }

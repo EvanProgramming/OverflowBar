@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct LayoutEditorView: View {
-    @Environment(\.openURL) private var openURL
     @ObservedObject var store: MenuBarItemStore
     @ObservedObject var permissions: PermissionManager
     let showSettings: () -> Void
@@ -74,26 +73,6 @@ struct LayoutEditorView: View {
                 Spacer()
                 Button("Cancel", action: store.cancelOperation)
             } else {
-                if store.showsGitHubInvitation && !store.hasPendingMenuBarChanges && store.lastActivationError == nil {
-                    Button {
-                        openURL(URL(string: "https://github.com/EvanProgramming/OverflowBar")!) { opened in
-                            if opened { store.showsGitHubInvitation = false }
-                        }
-                    } label: {
-                        Label("Star on GitHub", systemImage: "star")
-                    }
-                    .buttonStyle(.link)
-                    .help("Open OverflowBar on GitHub in your browser")
-                    Button {
-                        store.showsGitHubInvitation = false
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Dismiss GitHub invitation")
-                    .help("Dismiss")
-                }
                 Spacer()
                 Button("Discard", action: store.discardMenuBarChanges)
                     .disabled(!store.hasPendingMenuBarChanges || store.nativeOperationInProgress)

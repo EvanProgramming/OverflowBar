@@ -44,11 +44,6 @@ final class LayoutWindowController: NSWindowController, NSToolbarDelegate, NSMen
         }
     }
 
-    override func showWindow(_ sender: Any?) {
-        if window?.isVisible == false { store.prepareLayoutVisit() }
-        super.showWindow(sender)
-    }
-
     static func fitting(_ frame: NSRect, in visibleFrame: NSRect, defaultHeight: CGFloat) -> NSRect {
         guard !visibleFrame.contains(frame) else { return frame }
         let width = min(frame.width, visibleFrame.width)

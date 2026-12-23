@@ -10,11 +10,17 @@ On macOS 15 and 26, Screen & System Audio Recording enables point-in-time captur
 
 Permission denial is shown in setup and settings. Unknown controls are not guessed or clicked. The app uses private macOS APIs to support off-screen menu-bar windows; operating-system changes can affect compatibility.
 
+## Year in Review
+
+OverflowBar counts successful second-row icon opens on this Mac. It saves monthly totals, the first and most recent active days, the number of days used and streak lengths. It also counts opens by app identifier by default. The recap uses local app names and artwork. These statistics exclude screenshots, menu titles and individual event logs. OverflowBar never uploads them.
+
+In **Settings → Year in Review**, turn off **Include favorite apps** to delete per-app counts and stop collecting them. **Clear Statistics…** deletes all saved recap totals. New counts begin with the next successful open. OverflowBar keeps the previous year’s totals through January and removes them the next time it checks the recap or records activity.
+
 ## Optional GitHub link
 
-The layout editor can show a dismissible **Star on GitHub** link once, after ten successful second-row opens across at least three days. OverflowBar counts opens and days locally, up to those limits. It keeps only the most recent day until the third day and records no icon names for this feature. Once the link appears, the counters are cleared and only a flag that the link was shown remains.
+OverflowBar offers **Star on GitHub** after seven active days. Closing the first invitation or choosing **Maybe Later** allows one reminder after fourteen more active days. The annual recap has its own star button. Opening the repository from either button ends standalone requests. OverflowBar never checks your GitHub account or stars a project for you.
 
-These counts stay on your Mac. Clicking the link opens the project in your browser. OverflowBar never checks your GitHub account or stars a project for you.
+Invitation history stays separate from the recap so clearing statistics won’t restart requests. It includes which invitation is due, progress toward it, the last day counted and when the annual invitation appeared. Clicking the link opens the project in your browser without sending usage statistics.
 
 ## Network access
 

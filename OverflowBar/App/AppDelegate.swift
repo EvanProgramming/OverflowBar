@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if arguments.contains("--show-settings") { self.showSettings() }
             else if arguments.contains("--show-onboarding") { self.showOnboarding() }
             else if arguments.contains("--show-panel") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.statusBarController?.showPanel() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.statusBarController?.showPanel(userInitiated: false) }
             } else if arguments.contains("--show-layout") || !loginLaunch {
                 self.showLayout()
             }

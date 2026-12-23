@@ -4,7 +4,7 @@ import Combine
 @MainActor final class MenuBarItemStore: ObservableObject {
     @Published private(set) var items: [MenuBarItem] = []
     @Published var lastActivationError: String?
-    @Published var showsGitHubInvitation = false
+    var usage: UsageStore { preferences.usage }
     @Published private(set) var groupHidden = false
     @Published private(set) var layoutManagementEnabled = false
     @Published private(set) var layoutOperationMessage: String?
@@ -85,12 +85,6 @@ import Combine
 
     var preferencesExplanationPending: Bool { false }
     private var appliedSelection: [String] { usesAppHiding ? hiddenApplications.sorted() : selectedIDs }
-    func prepareLayoutVisit() {
-        showsGitHubInvitation = !appliedSelection.isEmpty && !hasPendingMenuBarChanges &&
-            !nativeOperationInProgress && lastActivationError == nil &&
-            preferences.takeGitHubInvitation()
-    }
-
     var pendingSelectionOrder: [String] {
         var selection = appliedSelection
         for edit in pendingIconEdits {
@@ -455,7 +449,7 @@ import Combine
             let result = await self.engine.activate(item.id, button: mouseButton)
             guard !Task.isCancelled else { return }
             if result == .activated {
-                self.preferences.recordSuccessfulSecondRowOpen()
+                self.usage.recordOpen(bundleID: item.bundleIdentifier)
             } else {
                 self.automaticManagementSuspended = true
             }

@@ -36,38 +36,7 @@ final class PreferencesStore {
         set { defaults.set(newValue, forKey: onboardingCompletedKey) }
     }
 
-    private let openCountKey = "successfulSecondRowOpens"
-    private let activeDaysKey = "secondRowActiveDays"
-    private let lastDayKey = "lastSecondRowDay"
-    private let offeredKey = "didOfferGitHubStar"
-    private let opensNeeded = 10
-    private let daysNeeded = 3
-
-    func recordSuccessfulSecondRowOpen(on date: Date = .now) {
-        guard !defaults.bool(forKey: offeredKey) else { return }
-        let opens = defaults.integer(forKey: openCountKey)
-        if opens < opensNeeded { defaults.set(opens + 1, forKey: openCountKey) }
-
-        let days = defaults.integer(forKey: activeDaysKey)
-        guard days < daysNeeded else { return }
-        let day = Calendar.current.startOfDay(for: date)
-        if let previous = defaults.object(forKey: lastDayKey) as? Date, day <= previous { return }
-        defaults.set(days + 1, forKey: activeDaysKey)
-        if days + 1 == daysNeeded {
-            defaults.removeObject(forKey: lastDayKey)
-        } else {
-            defaults.set(day, forKey: lastDayKey)
-        }
-    }
-
-    func takeGitHubInvitation() -> Bool {
-        guard !defaults.bool(forKey: offeredKey),
-              defaults.integer(forKey: openCountKey) >= opensNeeded,
-              defaults.integer(forKey: activeDaysKey) >= daysNeeded else { return false }
-        defaults.set(true, forKey: offeredKey)
-        [openCountKey, activeDaysKey, lastDayKey].forEach(defaults.removeObject(forKey:))
-        return true
-    }
+    lazy var usage = UsageStore(defaults: defaults)
 
     private func migrateLegacyOnboarding() {
         guard defaults.object(forKey: migrationKey) == nil,

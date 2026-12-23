@@ -2,15 +2,16 @@ import SwiftUI
 import Carbon
 
 enum OverflowPanelControl: Hashable {
-    case item(String), layout, settings, close
+    case item(String), layout, settings, close, invitationPrimary, invitationDismiss
 
     static let showToolsKey = "showSecondRowTools"
 
-    static func ordered(itemIDs: [String], showTools: Bool, includesClose: Bool) -> [Self] {
+    static func ordered(itemIDs: [String], showTools: Bool, includesClose: Bool, hasInvitation: Bool = false) -> [Self] {
         var controls = itemIDs.map(Self.item)
         if itemIDs.isEmpty || showTools { controls.append(.layout) }
         if showTools { controls.append(.settings) }
         if includesClose { controls.append(.close) }
+        if hasInvitation { controls += [.invitationPrimary, .invitationDismiss] }
         return controls
     }
 
@@ -26,6 +27,9 @@ final class OverflowPanelPresentationState: ObservableObject {
     @Published var keyboardSelection: OverflowPanelControl?
     @Published var showsKeyboardFocus = false
     @Published var feedback: String?
+    @Published var invitation: UsageInvitation?
+    @Published var linkFailed = false
+    var expanded: Bool { feedback != nil || invitation != nil }
     var rightToLeft = false
 
     // A plain SwiftUI button need not become first responder on macOS. Keep the
@@ -46,7 +50,10 @@ final class OverflowPanelPresentationState: ObservableObject {
             guard !shifted else { return false }
             showsKeyboardFocus = true
             let forwards = (Int(event.keyCode) == kVK_RightArrow) != rightToLeft
-            self.keyboardSelection = controls[min(max(current + (forwards ? 1 : -1), 0), controls.count - 1)]
+            let split = controls.firstIndex(of: .invitationPrimary) ?? controls.count
+            let row = current < split ? 0..<split : split..<controls.count
+            let next = current + (forwards ? 1 : -1)
+            if row.contains(next) { self.keyboardSelection = controls[next] }
         case kVK_Tab:
             showsKeyboardFocus = true
             let next = current + (shifted ? -1 : 1)
@@ -125,6 +132,7 @@ struct OverflowPanelView: View {
     let showLayout: () -> Void
     let showSettings: () -> Void
     let onClose: () -> Void
+    let onInvitation: (Bool) -> Void
     let onActivate: (MenuBarItem, CGMouseButton) -> Void
     let onResize: (CGFloat?) -> Void
 
@@ -134,10 +142,11 @@ struct OverflowPanelView: View {
 
     private var items: [MenuBarItem] { store.overflowItems }
     private var layout: OverflowPanelLayout {
-        .init(items: items, touchSized: store.usesAppHiding, hasFeedback: presentation.feedback != nil, showTools: showTools)
+        .init(items: items, touchSized: store.usesAppHiding, hasFeedback: presentation.expanded, showTools: showTools)
     }
     private var controls: [OverflowPanelControl] {
-        OverflowPanelControl.ordered(itemIDs: items.map(\.id), showTools: showTools, includesClose: store.usesAppHiding)
+        OverflowPanelControl.ordered(itemIDs: items.map(\.id), showTools: showTools, includesClose: store.usesAppHiding,
+                                     hasInvitation: presentation.invitation != nil)
     }
 
     var body: some View {
@@ -211,7 +220,7 @@ struct OverflowPanelView: View {
                 } else if layout.scrolls(at: width) {
                     scrollingIcons
                 } else {
-                    iconButtons.frame(maxWidth: .infinity, alignment: .leading)
+                    iconButtons.frame(maxWidth: .infinity, alignment: presentation.invitation == nil ? .leading : .center)
                 }
                 if showTools || store.usesAppHiding {
                     Divider().frame(width: OverflowPanelLayout.dividerWidth, height: 18)
@@ -240,8 +249,49 @@ struct OverflowPanelView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
                 .accessibilityElement(children: .combine)
+            } else if let invitation = presentation.invitation {
+                Divider()
+                invitationView(invitation)
             }
         }
+    }
+
+    private func invitationView(_ invitation: UsageInvitation) -> some View {
+        let isRecap: Bool
+        let title: String
+        if case .recap(let year) = invitation {
+            isRecap = true
+            title = "Your \(year) with OverflowBar is ready"
+        } else {
+            isRecap = false
+            title = "Enjoying OverflowBar?"
+        }
+        return VStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable().frame(width: 40, height: 40).accessibilityHidden(true)
+            Text(title).font(.headline)
+            if !isRecap {
+                Text(presentation.linkFailed ? "Couldn’t open GitHub. Please try again." :
+                     "A star on GitHub helps others find OverflowBar.")
+                    .foregroundStyle(.secondary).font(.callout)
+            }
+            HStack(spacing: 12) {
+                Button { onInvitation(true) } label: {
+                    Label(isRecap ? "View Recap" : "Star on GitHub", systemImage: isRecap ? "sparkles" : "star")
+                }
+                .buttonStyle(InvitationButtonStyle())
+                .focused($nativeFocus, equals: .invitationPrimary)
+                .overlay { focusRing(.invitationPrimary) }
+                Button(invitation == .star ? "Maybe Later" : "Dismiss") { onInvitation(false) }
+                    .focused($nativeFocus, equals: .invitationDismiss)
+                    .overlay { focusRing(.invitationDismiss) }
+            }
+            .controlSize(.large)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(14)
+        .frame(maxWidth: .infinity)
     }
 
     private var iconButtons: some View {

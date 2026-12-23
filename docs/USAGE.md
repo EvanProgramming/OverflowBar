@@ -32,6 +32,18 @@ Right-click the OverflowBar symbol for **Edit Layout…** and **Settings…**. T
 
 The row uses Liquid Glass on macOS 26 and later and a translucent material on macOS 15. Reduce Transparency and Increase Contrast give it an opaque background. Reduce Motion turns off the reveal animation.
 
+## Year in Review
+
+From December 20 through January 31, choose **View Recap** when you open the second row, or right-click OverflowBar and choose **Year in Review…**. The invitation appears once per recap year. One successful icon open during that year qualifies. December totals update as you use OverflowBar. In January you can still see the previous year.
+
+Use **Next** and **Back** to explore your highlights, most frequently opened apps and a thank-you from OverflowBar. Press Escape to close. The first recap covers only activity recorded since the update. Highlights adapt when there’s only one day or month of activity. The counts reflect actions OverflowBar reports as successful, including secondary clicks.
+
+Open **Settings → Year in Review** to turn off favorite app counts or clear your saved statistics. [How local counts work](../PRIVACY.md#year-in-review)
+
+## Support OverflowBar
+
+After you open icons from the second row on seven different days, a popover offers **Star on GitHub**. Closing it or choosing **Maybe Later** allows one last reminder after fourteen more active days. Tab to the buttons or keep using your icons as usual. The button opens the [project on GitHub](https://github.com/EvanProgramming/OverflowBar), where you can choose to star it.
+
 ## Preferences and recovery
 
 - Choose **Settings…** from the status menu or press **⌘,** in an OverflowBar window. **General** contains login, pointer reveal, setup, and update controls. **Permissions** shows the access used on your version of macOS. **About OverflowBar** in the status menu opens the standard Mac About panel.

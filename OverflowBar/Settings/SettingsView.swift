@@ -2,9 +2,16 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable {
     case general = "General"
+    case review = "Year in Review"
     case permissions = "Permissions"
 
-    var symbol: String { self == .general ? "gearshape" : "hand.raised" }
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .review: "calendar"
+        case .permissions: "hand.raised"
+        }
+    }
 }
 
 @MainActor
@@ -55,6 +62,9 @@ final class SettingsWindowController: NSWindowController {
                 content = NSHostingController(rootView: GeneralSettingsView(
                     showOnboarding: showOnboarding, checkForUpdates: checkForUpdates))
                 content.preferredContentSize = NSSize(width: 480, height: 264)
+            case .review:
+                content = NSHostingController(rootView: ReviewSettingsView(usage: store.usage))
+                content.preferredContentSize = NSSize(width: 480, height: 250)
             case .permissions:
                 content = NSHostingController(rootView: PermissionsSettingsView(permissions: permissions, store: store))
                 content.preferredContentSize = NSSize(width: 480, height: store.usesAppHiding ? 155 : 226)
@@ -133,6 +143,33 @@ private struct GeneralSettingsView: View {
         }
         .onAppear { login.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in login.refresh() }
+    }
+}
+
+private struct ReviewSettingsView: View {
+    @ObservedObject var usage: UsageStore
+    @State private var confirmingClear = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("From December 20 through January 31, right-click OverflowBar to see your year in review. Your statistics stay on this Mac.")
+            Divider()
+            Toggle("Include favorite apps", isOn: $usage.countFavorites)
+                .toggleStyle(.switch)
+            Text("Count second-row opens for each app. Turning this off erases app counts and keeps your overall highlights.")
+                .font(.callout).foregroundStyle(.secondary)
+            Divider()
+            Button("Clear Statistics…") { confirmingClear = true }
+                .disabled(usage.years.isEmpty)
+                .alert("Clear all recap statistics?", isPresented: $confirmingClear) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Clear Statistics", role: .destructive) { usage.clearStatistics() }
+                } message: {
+                    Text("This deletes all saved highlights and favorite apps on this Mac. Counting starts again with your next icon open.")
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(24)
     }
 }
 
