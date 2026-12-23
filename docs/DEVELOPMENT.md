@@ -6,7 +6,7 @@
 - Xcode 26 or later. CI uses Xcode 26. Use Xcode 27 to build native macOS 27 touch controls.
 - The OverflowBar Xcode project and its resolved Swift packages
 
-The v1.5 audit ran XCTest and native-fixture checks on macOS 26.4. Current macOS 27 verification is recorded in the v1.6.0 release notes. [v1.5 release report](RELEASE_CHECKS_V1.5.md) · [v1.6.0 release notes](../RELEASE_NOTES.md)
+The v1.5 audit ran XCTest and native-fixture checks on macOS 26.4. Current macOS 27 verification is recorded in the v1.6.0 release notes. [v1.5 release report](RELEASE_CHECKS_V1.5.md) · [v1.6.0 release notes](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.6.0)
 
 ## Open or build
 

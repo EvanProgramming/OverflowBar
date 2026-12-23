@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 — 2026-12-23
+
+- Introduce Year in Review from December 20 through January 31. See activity highlights, favorite apps and a thank-you, or reopen the story from the right-click menu.
+- Keep recap totals on this Mac. Turn off favorite app counts or clear statistics in Settings.
+- Offer a GitHub star invitation after seven active days and at most one reminder after fourteen more active days.
+
 ## 1.6.0 — 2026-12-18
 
 - Add a native two-row layout editor with click, drag, checkbox and keyboard controls, plus Apply and Discard for pending changes.

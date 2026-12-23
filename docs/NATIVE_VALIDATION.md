@@ -18,4 +18,4 @@ Helper tests must demonstrate authenticated ad-hoc discovery, rejection of misma
 
 ## Current evidence
 
-OverflowBar 1.6.0 support on macOS 27 has been verified. The broader physical matrix above tracks additional hardware, app, display, and long-run testing. The v1.5.0 release report records its macOS 26.4 checks and the coverage gaps for that release. [v1.6.0 release notes](../RELEASE_NOTES.md) · [v1.5.0 release report](RELEASE_CHECKS_V1.5.md)
+OverflowBar 1.6.0 support on macOS 27 has been verified. The broader physical matrix above tracks additional hardware, app, display, and long-run testing. The v1.5.0 release report records its macOS 26.4 checks and the coverage gaps for that release. [v1.6.0 release notes](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.6.0) · [v1.5.0 release report](RELEASE_CHECKS_V1.5.md)
