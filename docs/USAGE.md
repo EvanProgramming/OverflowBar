@@ -32,6 +32,12 @@ Right-click the OverflowBar symbol for **Edit Layout…** and **Settings…**. T
 
 The row uses Liquid Glass on macOS 26 and later and a translucent material on macOS 15. Reduce Transparency and Increase Contrast give it an opaque background. Reduce Motion turns off the reveal animation.
 
+## Christmas card
+
+On December 24 and 25, open the second row and wait a moment for your Christmas card. **Let it snow** or Space sends a flurry through the village. Escape closes the card. To replay the delivery, right-click OverflowBar and choose **Christmas Card…** on either date.
+
+The card appears automatically once each Christmas. Hovering reveals only the decorated row. With Reduce Motion enabled, the card appears without animation. The dates follow your Mac’s local time.
+
 ## Year in Review
 
 From December 20 through January 31, choose **View Recap** when you open the second row, or right-click OverflowBar and choose **Year in Review…**. The invitation appears once per recap year. One successful icon open during that year qualifies. December totals update as you use OverflowBar. In January you can still see the previous year.

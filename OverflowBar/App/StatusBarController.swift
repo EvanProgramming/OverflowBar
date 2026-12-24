@@ -166,6 +166,9 @@ final class StatusBarController: NSObject {
             item.isEnabled = enabled
         }
         add("Edit Layout…", #selector(editLayoutFromMenu))
+        if ChristmasEvent() != nil {
+            add("Christmas Card…", #selector(showChristmasCard))
+        }
         if store.usage.recap() != nil {
             add("Year in Review…", #selector(showYearInReview))
         }
@@ -179,6 +182,10 @@ final class StatusBarController: NSObject {
         let anchor = button.overflowBarScreenFrame ?? store.nativeControlFrame("OverflowBarControlItem")
         let location = anchor.map { NSPoint(x: $0.minX, y: $0.minY) } ?? NSEvent.mouseLocation
         menu.popUp(positioning: nil, at: location, in: nil)
+    }
+
+    @objc private func showChristmasCard() {
+        if let button = statusItem.button { panelController.show(relativeTo: button, replayChristmas: true) }
     }
 
     @objc private func showYearInReview() {

@@ -20,6 +20,7 @@ final class OverflowPanel: NSPanel {
 final class OverflowPanelController: NSObject, NSWindowDelegate {
     private let panel: OverflowPanel
     private let store: MenuBarItemStore
+    private let christmas = ChristmasDelivery()
     private let presentation = OverflowPanelPresentationState()
     private var globalEventMonitor: Any?
     private var localEventMonitor: Any?
@@ -54,6 +55,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         let openSettings: () -> Void = { [weak self] in self?.close(); showSettings() }
         panel.onShelfKey = { [weak self] event in
             guard let self, self.closeWorkItem == nil else { return false }
+            self.christmas.stop()
             let items = self.store.overflowItems
             let controls = OverflowPanelControl.ordered(itemIDs: items.map(\.id), showTools: self.showTools,
                                                         includesClose: self.store.usesAppHiding,
@@ -84,6 +86,9 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             }
         ))
         panel.orderOut(nil)
+        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(refreshChristmas), name: name, object: nil)
+        }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
@@ -91,8 +96,17 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         ) { [weak self] _ in
             DispatchQueue.main.async {
                 guard let self, self.panel.isVisible, let button = self.anchorButton else { return }
+                self.christmas.stop()
                 _ = self.positionPanel(relativeTo: button)
             }
+        }
+    }
+
+    @objc nonisolated private func refreshChristmas() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.presentation.christmas = ChristmasEvent() != nil
+            if !self.presentation.christmas { self.christmas.stop() }
         }
     }
 
@@ -103,14 +117,23 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
     }
 
     func toggle(relativeTo button: NSStatusBarButton) { panel.isVisible ? close() : show(relativeTo: button) }
-    func show(relativeTo button: NSStatusBarButton, takeKeyboardFocus: Bool = true, userInitiated: Bool = true) {
+    func show(relativeTo button: NSStatusBarButton, takeKeyboardFocus: Bool = true,
+              userInitiated: Bool = true, replayChristmas: Bool = false) {
         guard store.hasMenuBarAccess() else { return }
+        let holiday = ChristmasEvent()
+        let gift = holiday.flatMap {
+            $0.shouldDeliver(userInitiated: userInitiated, takesFocus: takeKeyboardFocus, replay: replayChristmas) ? $0 : nil
+        }
         let wasClosing = closeWorkItem != nil
         closeWorkItem?.cancel()
         closeWorkItem = nil
         guard !panel.isVisible || wasClosing else {
             if takeKeyboardFocus {
                 panel.makeKey()
+                if let gift, replayChristmas || presentation.keyboardSelection == nil {
+                    presentation.invitation = nil
+                    christmas.start(gift, from: panel, reduceMotion: reduceMotion)
+                }
                 if presentation.keyboardSelection == nil { presentation.keyboardSelection = firstControl }
             }
             return
@@ -119,7 +142,8 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         measuredHeight = nil
         presentation.feedback = nil
         presentation.linkFailed = false
-        let canInvite = userInitiated && takeKeyboardFocus && !store.overflowItems.isEmpty &&
+        presentation.christmas = holiday != nil
+        let canInvite = gift == nil && userInitiated && takeKeyboardFocus && !store.overflowItems.isEmpty &&
             !store.nativeOperationInProgress && store.lastActivationError == nil && !store.hasPendingMenuBarChanges
         presentation.invitation = canInvite ? store.usage.invitation() : nil
         presentation.showsKeyboardFocus = takeKeyboardFocus && NSApp.currentEvent?.type == .keyDown
@@ -129,6 +153,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
         if takeKeyboardFocus { panel.makeKey() }
         onVisibilityChanged?(true)
+        if let gift { christmas.start(gift, from: panel, reduceMotion: reduceMotion) }
         DispatchQueue.main.async { [weak self] in
             guard let self, self.panel.isVisible, self.closeWorkItem == nil else { return }
             if let invitation = self.presentation.invitation {
@@ -156,9 +181,11 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         }
         if let localEventMonitor { NSEvent.removeMonitor(localEventMonitor) }
         localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            if self?.christmas.contains(event.window) == true { return event }
             if let self, event.window === self.panel,
                let content = self.panel.contentView,
                content.bounds.contains(content.convert(event.locationInWindow, from: nil)) {
+                self.christmas.stop()
                 return event
             }
             DispatchQueue.main.async { self?.close() }
@@ -188,6 +215,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
     }
 
     private func activate(_ item: MenuBarItem, button: CGMouseButton) {
+        christmas.stop()
         presentation.invitation = nil
         guard !store.nativeOperationInProgress else {
             presentation.feedback = "A menu bar action is in progress. Try again when it finishes."
@@ -209,6 +237,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
 
     func close(cancelSession: Bool = true) {
         guard panel.isVisible, closeWorkItem == nil else { return }
+        christmas.stop()
         previewTimer?.invalidate(); previewTimer = nil
         store.cancelPendingCapture()
         if let globalEventMonitor { NSEvent.removeMonitor(globalEventMonitor); self.globalEventMonitor = nil }

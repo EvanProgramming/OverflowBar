@@ -8,9 +8,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.1/OverflowBar-1.6.1.dmg"><img src="assets/download.svg" width="220" alt="Download OverflowBar for macOS (.dmg)" /></a>
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.2/OverflowBar-1.6.2.dmg"><img src="assets/download.svg" width="220" alt="Download OverflowBar for macOS (.dmg)" /></a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.1</a> &nbsp;·&nbsp; macOS 15, 26, and 27 &nbsp;·&nbsp; Apple silicon and Intel</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.2</a> &nbsp;·&nbsp; macOS 15, 26, and 27 &nbsp;·&nbsp; Apple silicon and Intel</sub>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 ## Installation
 
-Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.1/OverflowBar-1.6.1.dmg), drag **OverflowBar** into **Applications**, then launch it from there.
+Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.2/OverflowBar-1.6.2.dmg), drag **OverflowBar** into **Applications**, then launch it from there.
 
 <details>
 <summary><strong>Install with Homebrew</strong></summary>

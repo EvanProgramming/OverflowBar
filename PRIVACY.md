@@ -10,6 +10,10 @@ On macOS 15 and 26, Screen & System Audio Recording enables point-in-time captur
 
 Permission denial is shown in setup and settings. Unknown controls are not guessed or clicked. The app uses private macOS APIs to support off-screen menu-bar windows; operating-system changes can affect compatibility.
 
+## Christmas card
+
+The Christmas card uses your Mac’s local date. OverflowBar saves the year the card appeared on this Mac so it can play automatically once each Christmas. The illustration and animations are bundled with the app.
+
 ## Year in Review
 
 OverflowBar counts successful second-row icon opens on this Mac. It saves monthly totals, the first and most recent active days, the number of days used and streak lengths. It also counts opens by app identifier by default. The recap uses local app names and artwork. These statistics exclude screenshots, menu titles and individual event logs. OverflowBar never uploads them.

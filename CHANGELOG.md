@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2 — 2026-12-25
+
+- Decorate the second row on December 24 and 25. Open it to send a parcel, ornaments, stars and snowflakes flying into a Christmas thank-you card.
+- Replay the delivery from **Christmas Card…** in the status menu. Hover keeps the card tucked away and Reduce Motion shows a still illustration.
+
 ## 1.6.1 — 2026-12-23
 
 - Introduce Year in Review from December 20 through January 31. See activity highlights, favorite apps and a thank-you, or reopen the story from the right-click menu.

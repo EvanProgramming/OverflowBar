@@ -24,6 +24,7 @@ enum OverflowPanelControl: Hashable {
 @MainActor
 final class OverflowPanelPresentationState: ObservableObject {
     @Published var isPresented = false
+    @Published var christmas = false
     @Published var keyboardSelection: OverflowPanelControl?
     @Published var showsKeyboardFocus = false
     @Published var feedback: String?
@@ -155,6 +156,9 @@ struct OverflowPanelView: View {
                            expanded: layout.hasFeedback || layout.scrollbarHeight(at: geometry.size.width) > 0,
                            inFloatingPanel: true) {
                 content(width: geometry.size.width)
+                    .background {
+                        if presentation.christmas { ChristmasTrim() }
+                    }
                     .onAppear { updateFocus() }
             }
             .padding(OverflowPanelLayout.glassInset)

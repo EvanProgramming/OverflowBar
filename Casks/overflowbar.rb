@@ -1,5 +1,5 @@
 cask "overflowbar" do
-  version "1.6.1"
+  version "1.6.2"
   sha256 "e37ea6607cb265af395042ec2a1fadefe307ac9004cce72f9356bad73d27962a"
 
   url "https://github.com/EvanProgramming/OverflowBar/releases/download/v#{version}/OverflowBar-#{version}.dmg"
