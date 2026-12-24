@@ -2,22 +2,31 @@ import SwiftUI
 
 struct ChristmasCard: View {
     static let size = CGSize(width: 460, height: 462)
+    let onOpened: () -> Void
     let dismiss: () -> Void
+    let replay: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var opened = false
 
     var body: some View {
-        ChristmasPostcard(dismiss: dismiss)
+        ChristmasPostcard(dismiss: dismiss, replay: replay)
             .scaleEffect(opened || reduceMotion ? 1 : 0.24)
             .opacity(opened || reduceMotion ? 1 : 0)
             .onAppear {
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.46, bounce: 0)) { opened = true }
+                guard !opened else { return }
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.46, bounce: 0),
+                              completionCriteria: .logicallyComplete) {
+                    opened = true
+                } completion: {
+                    onOpened()
+                }
             }
     }
 }
 
 struct ChristmasPostcard: View {
     let dismiss: () -> Void
+    let replay: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flurry = Date.distantPast
 
@@ -61,19 +70,31 @@ struct ChristmasPostcard: View {
                 .foregroundStyle(pine)
                 .padding(.top, 7)
             Spacer()
-            Button {
-                if reduceMotion { dismiss() } else { flurry = .now }
-            } label: {
-                Label(reduceMotion ? "Close" : "Let it snow", systemImage: reduceMotion ? "checkmark" : "snowflake")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 22)
-                    .frame(height: 36)
-                    .background(pine, in: Capsule())
-                    .contentShape(Capsule())
+            HStack(spacing: 12) {
+                Button(action: replay) {
+                    Label("Replay", systemImage: "arrow.counterclockwise")
+                        .foregroundStyle(pine)
+                        .padding(.horizontal, 19)
+                        .frame(height: 36)
+                        .background(pine.opacity(0.1), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Replay the Christmas delivery")
+                Button {
+                    if reduceMotion { dismiss() } else { flurry = .now }
+                } label: {
+                    Label(reduceMotion ? "Close" : "Let it snow", systemImage: reduceMotion ? "checkmark" : "snowflake")
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 22)
+                        .frame(height: 36)
+                        .background(pine, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .keyboardShortcut(.space, modifiers: [])
             }
+            .font(.system(size: 14, weight: .semibold, design: .rounded))
             .buttonStyle(.plain)
-            .keyboardShortcut(.space, modifiers: [])
             .padding(.bottom, 28)
         }
         .frame(width: ChristmasCard.size.width, height: ChristmasCard.size.height)

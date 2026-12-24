@@ -167,7 +167,7 @@ final class StatusBarController: NSObject {
         }
         add("Edit Layout…", #selector(editLayoutFromMenu))
         if ChristmasEvent() != nil {
-            add("Christmas Card…", #selector(showChristmasCard))
+            add("Replay Christmas Card…", #selector(showChristmasCard))
         }
         if store.usage.recap() != nil {
             add("Year in Review…", #selector(showYearInReview))

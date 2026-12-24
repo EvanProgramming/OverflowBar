@@ -34,9 +34,9 @@ The row uses Liquid Glass on macOS 26 and later and a translucent material on ma
 
 ## Christmas card
 
-On December 24 and 25, open the second row and wait a moment for your Christmas card. **Let it snow** or Space sends a flurry through the village. Escape closes the card. To replay the delivery, right-click OverflowBar and choose **Christmas Card…** on either date.
+On December 24 and 25, open the second row and wait a moment for your Christmas card. **Let it snow** or Space sends a flurry through the village. Choose **Replay** (⌘R) on the card to watch the delivery again. Escape closes the card. After closing, right-click OverflowBar and choose **Replay Christmas Card…** on either date.
 
-The card appears automatically once each Christmas. Hovering reveals only the decorated row. With Reduce Motion enabled, the card appears without animation. The dates follow your Mac’s local time.
+The card appears automatically once across both days. An interruption before the card finishes opening allows a retry on the next deliberate open. Replaying the animation leaves the completion record intact. Hovering reveals only the decorated row. With Reduce Motion enabled, the card appears without animation. The dates follow your Mac’s local time.
 
 ## Year in Review
 

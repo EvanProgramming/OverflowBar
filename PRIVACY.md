@@ -12,7 +12,7 @@ Permission denial is shown in setup and settings. Unknown controls are not guess
 
 ## Christmas card
 
-The Christmas card uses your Mac’s local date. OverflowBar saves the year the card appeared on this Mac so it can play automatically once each Christmas. The illustration and animations are bundled with the app.
+The Christmas card uses your Mac’s local date. OverflowBar saves the year the card finished opening on this Mac so it can play automatically once each Christmas. The illustration and animations are bundled with the app.
 
 ## Year in Review
 

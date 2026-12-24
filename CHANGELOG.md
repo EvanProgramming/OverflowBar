@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.3 — 2026-12-25
+
+- Add **Replay** (⌘R) to the card and **Replay Christmas Card…** to the status menu.
+- Count the automatic delivery only after the card finishes opening. An interrupted first delivery can try again. Completed deliveries carry over from 1.6.2.
+
 ## 1.6.2 — 2026-12-25
 
 - Decorate the second row on December 24 and 25. Open it to send a parcel, ornaments, stars and snowflakes flying into a Christmas thank-you card.

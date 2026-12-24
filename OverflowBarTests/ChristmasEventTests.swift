@@ -32,10 +32,40 @@ final class ChristmasEventTests: XCTestCase {
         XCTAssertTrue(eve.shouldDeliver(userInitiated: true, takesFocus: true, replay: false, defaults: prefs))
         // Merely starting a flight must not mark the card as delivered.
         XCTAssertTrue(day.shouldDeliver(userInitiated: true, takesFocus: true, replay: false, defaults: prefs))
-        eve.markDelivered(in: prefs)
+        eve.completeDelivery(isCurrent: true, isVisible: true, in: prefs)
         XCTAssertFalse(day.shouldDeliver(userInitiated: true, takesFocus: true, replay: false, defaults: prefs))
         XCTAssertTrue(day.shouldDeliver(userInitiated: true, takesFocus: true, replay: true, defaults: prefs))
         XCTAssertTrue(next.shouldDeliver(userInitiated: true, takesFocus: true, replay: false, defaults: prefs))
+    }
+
+    func testInterruptedAndReplacedCardsRetryUntilCompletionAndReplayDoesNotResetIt() throws {
+        let suite = UUID().uuidString
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { prefs.removePersistentDomain(forName: suite) }
+        let holiday = try XCTUnwrap(event("2026-12-24T12:00:00Z"))
+        func allowed(replay: Bool = false) throws -> Bool {
+            let relaunch = try XCTUnwrap(UserDefaults(suiteName: suite))
+            return holiday.shouldDeliver(userInitiated: true, takesFocus: true, replay: replay, defaults: relaunch)
+        }
+        holiday.completeDelivery(isCurrent: false, isVisible: true, in: prefs)
+        XCTAssertTrue(try allowed())
+        holiday.completeDelivery(isCurrent: true, isVisible: false, in: prefs)
+        XCTAssertTrue(try allowed())
+        holiday.completeDelivery(isCurrent: true, isVisible: true, in: prefs)
+        XCTAssertFalse(try allowed())
+        XCTAssertTrue(try allowed(replay: true))
+        holiday.completeDelivery(isCurrent: false, isVisible: false, in: prefs)
+        XCTAssertFalse(try allowed())
+    }
+
+    func testPreviousReleaseCompletionSurvivesTheUpdate() throws {
+        let suite = UUID().uuidString
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { prefs.removePersistentDomain(forName: suite) }
+        prefs.set(2026, forKey: "christmasCardYear")
+        let day = try XCTUnwrap(event("2026-12-25T12:00:00Z"))
+        XCTAssertFalse(day.shouldDeliver(userInitiated: true, takesFocus: true, replay: false, defaults: prefs))
+        XCTAssertTrue(day.shouldDeliver(userInitiated: true, takesFocus: true, replay: true, defaults: prefs))
     }
 
     @MainActor
@@ -57,7 +87,7 @@ final class ChristmasEventTests: XCTestCase {
         XCTAssertEqual(image.size.width / image.size.height, 2, accuracy: 0.01)
 
         // Check a patch of night sky, not just the presence of the JPEG in the bundle.
-        let render = ImageRenderer(content: ChristmasPostcard(dismiss: {}))
+        let render = ImageRenderer(content: ChristmasPostcard(dismiss: {}, replay: {}))
         render.scale = 1
         let card = NSBitmapImageRep(cgImage: try XCTUnwrap(render.cgImage))
         var skyPixels = 0

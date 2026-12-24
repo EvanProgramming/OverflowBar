@@ -18,7 +18,8 @@ struct ChristmasEvent {
         userInitiated && takesFocus && (replay || defaults.integer(forKey: Self.deliveredKey) != year)
     }
 
-    func markDelivered(in defaults: UserDefaults = .standard) {
+    func completeDelivery(isCurrent: Bool, isVisible: Bool, in defaults: UserDefaults = .standard) {
+        guard isCurrent, isVisible else { return }
         defaults.set(year, forKey: Self.deliveredKey)
     }
 }
@@ -68,14 +69,24 @@ final class ChristmasDelivery {
                 self?.stop()
                 row?.makeKey()
             }
+            let replay = { [weak self, weak row, weak card] in
+                guard let self, let card, self.card === card, let row, row.isVisible,
+                      ChristmasEvent()?.year == event.year else { return }
+                row.makeKey()
+                self.start(event, from: row, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            }
+            let opened = { [weak self, weak row, weak card] in
+                // A cancelled animation can still call its completion after a replacement is on screen.
+                guard let self, let card, let row else { return }
+                event.completeDelivery(isCurrent: self.card === card, isVisible: card.isVisible && row.isVisible)
+            }
             card.onCancel = dismiss
-            card.contentView = NSHostingView(rootView: ChristmasCard(dismiss: dismiss)
+            self.card = card
+            card.contentView = NSHostingView(rootView: ChristmasCard(onOpened: opened, dismiss: dismiss, replay: replay)
                 .frame(width: ChristmasCard.size.width, height: ChristmasCard.size.height)
                 .scaleEffect(frame.width / ChristmasCard.size.width)
                 .frame(width: frame.width, height: frame.height))
-            self.card = card
             card.makeKeyAndOrderFront(nil)
-            if card.isVisible { event.markDelivered() }
         }
     }
 
@@ -105,8 +116,9 @@ final class ChristmasDelivery {
         delivery = nil
         flight?.orderOut(nil)
         flight = nil
-        card?.orderOut(nil)
+        let previousCard = card
         card = nil
+        previousCard?.orderOut(nil)
     }
 
     deinit { delivery?.cancel() }
