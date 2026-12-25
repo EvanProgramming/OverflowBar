@@ -1,6 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero.svg#still" />
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/hero-still-dark.png" />
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-still-light.png" />
     <img src="assets/hero.svg" width="100%" alt="OverflowBar" />
   </picture>
 </h1>

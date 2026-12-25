@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="576" viewBox="0 0 430 144" id="still" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="576" viewBox="0 0 430 144" role="img" aria-labelledby="title desc">
   <title id="title">OverflowBar</title>
   <desc id="desc">Beside a smiling desktop Mac, the last three letters of OverflowBar spill into a second row of menu bar icons.</desc>
   <style>
@@ -45,7 +45,6 @@
       .icons { animation: appear 3.2s ease-out }
       .eyes { animation: blink 3.2s steps(1) }
     }
-    :target * { animation: none }
     @keyframes lift {
       0%, 34% { transform: translateY(27px) }
       50% { transform: translateY(-1px) }
