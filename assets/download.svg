@@ -1,7 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 44" width="220" height="44" role="img" aria-label="Download for macOS">
-  <rect width="220" height="44" rx="22" fill="#2355d5"/>
-  <g stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M28 13v12m-5-5 5 5 5-5M20 25v3q0 2 2 2h12q2 0 2-2v-3"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="48" viewBox="0 0 232 48" role="img" aria-label="Download for macOS">
+  <style>
+    text { font: 650 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif }
+    #zh { display: none }
+    #zh:target { display: inline }
+    #zh:target + text { display: none }
+    @media (prefers-color-scheme: dark) {
+      .outline { fill: #b9d8ff }
+    }
+  </style>
+  <path class="outline" fill="#111737" d="M4 0H224V2H226V4H228V6H232V44H230V46H228V48H6V46H4V44H2V42H0V4H2V2H4Z"/>
+  <path fill="#214dd8" d="M4 2H224V4H226V40H224V42H4V40H2V4H4Z"/>
+  <path fill="#7899ef" d="M4 4H224V6H6V40H4Z"/>
+  <g fill="#fffbed">
+    <path transform="translate(20 12)" d="M8 0H12V8H16V10H14V12H12V14H8V12H6V10H4V8H8ZM0 14H3V17H17V14H20V20H0Z"/>
+    <text id="zh" x="128" y="28" text-anchor="middle">下载 Mac 版</text>
+    <text x="128" y="28" text-anchor="middle">Download for macOS</text>
   </g>
-  <text x="123" y="27.5" text-anchor="middle" fill="#fff" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="600">Download for macOS</text>
 </svg>

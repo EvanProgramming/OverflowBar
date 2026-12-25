@@ -1,103 +1,137 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero.svg#still" />
+    <img src="assets/hero.svg" width="100%" alt="OverflowBar" />
+  </picture>
+</h1>
+
 <p align="center">
-  <img src="assets/hero.svg" width="100%" alt="OverflowBar — A second row for your Mac menu bar" />
+  <strong>A second row for your menu bar.</strong><br />
+  Tuck away the icons you rarely click. Your apps keep running.
 </p>
 
 <p align="center">
-  <strong>OverflowBar</strong> is a free, open-source menu bar manager built natively for macOS.<br />
-  Tuck away the icons you use less often and open their original menus from a second row.
-</p>
-
-<p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="assets/download.svg" width="220" alt="Download OverflowBar for macOS (.dmg)" /></a>
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="assets/download.svg" width="232" alt="Download OverflowBar for macOS (.dmg)" /></a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> &nbsp;·&nbsp; macOS 15, 26, and 27 &nbsp;·&nbsp; Apple silicon and Intel</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · Free &amp; open source · macOS 15+</sub>
 </p>
 
 <p align="center">
-  <a href="https://overflowbar.top/">Website</a> &nbsp;·&nbsp;
-  <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
-  <a href="https://overflowbar.top/zh/">中文官网</a> &nbsp;·&nbsp;
-  <a href="assets/overflowbar-demo.gif">Demo</a> &nbsp;·&nbsp;
-  <a href="#installation">Install</a> &nbsp;·&nbsp;
-  <a href="docs/README.md">Guides</a>
+  <a href="https://overflowbar.top/#how-it-works">Demo</a> ·
+  <a href="https://overflowbar.top/">Website</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
 </p>
+
+<details align="center">
+<summary><strong>Open the second row</strong></summary>
+
+<p align="center">
+  <br />
+  <a href="docs/USAGE.md#open-an-icon"><img src="docs/assets/second-row-redesign.png" width="440" alt="OverflowBar’s second row with five icons and the optional layout and settings buttons" /></a><br />
+  <sub>Your original menus are still a click away.</sub>
+</p>
+
+<p align="center">
+  <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="RELEASE_NOTES.md">What’s new</a>
+</p>
+
+</details>
 
 ## Installation
 
-Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg), drag **OverflowBar** into **Applications**, then launch it from there.
+Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg), drag **OverflowBar** to **Applications**, then launch it from there. The [universal build](docs/INSTALLATION.md#compatibility) includes both Apple silicon and Intel versions.
 
 <details>
 <summary><strong>Install with Homebrew</strong></summary>
 
-```sh
-brew tap EvanProgramming/overflowbar https://github.com/EvanProgramming/OverflowBar.git
-brew install --cask EvanProgramming/overflowbar/overflowbar
-```
+<pre tabindex="0"><code>brew tap EvanProgramming/overflowbar https://github.com/EvanProgramming/OverflowBar.git
+brew install --cask EvanProgramming/overflowbar/overflowbar</code></pre>
 
 [Update or uninstall with Homebrew](docs/HOMEBREW.md)
 
 </details>
 
-The community build uses an ad-hoc signature and hasn’t been notarized. If macOS blocks the official download, follow Apple’s [Open Anyway instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
+The community build is ad-hoc signed and hasn’t been notarized. If macOS blocks it, confirm you downloaded it from this repository before following Apple’s [Open Anyway instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
 
-## Quick start
+## Try it with one icon
 
-1. Try the second row in **OverflowBar Setup**, then allow **Accessibility** so OverflowBar can move icons and open their menus.
-2. In **Menu Bar Layout**, move the icons you want into **Second Row** and click **Apply**.
-3. Click the OverflowBar symbol in the menu bar to open the second row. Click an icon to open the app’s own menu or popover.
+Your sync app runs all day. How often do you click its icon?
 
-If OverflowBar freed up space in your menu bar, a [star on GitHub](https://github.com/EvanProgramming/OverflowBar) helps other Mac users find it.
-
-## Layout editor
-
-Click or drag an icon in **Menu Bar Layout**, or tick its **Second Row** checkbox. Choose **Apply** to hide the selected originals or **Discard** to undo your changes.
+1. Click the sample menu bar in [OverflowBar Setup](docs/USAGE.md#first-launch). Enable **Accessibility** so OverflowBar can move icons and open their menus, then click **Continue**.
+2. In **Menu Bar Layout**, drag the sync icon to **Second Row** or tick its checkbox. Click **Apply** to hide the original.
+3. Next time you want to pause a transfer, click the OverflowBar symbol <picture><img src="assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> in your menu bar, then the sync icon. You’ll see the same menu you always use.
 
 <p align="center">
-  <a href="docs/assets/layout-preview.png"><img src="docs/assets/layout-preview.png" width="600" alt="Menu Bar Layout preview with Mail in the menu bar and Shortcuts and Music in the second row" /></a>
-  <br />
-  <sub>Menu Bar Layout editor</sub>
+  <a href="docs/assets/layout-preview.png"><img src="docs/assets/layout-preview.png" width="620" alt="Menu Bar Layout with Music and Shortcuts checked for the second row and Mail unchecked" /></a><br />
+  <sub>Mail stays in the menu bar. Shortcuts and Music share the second row.</sub>
 </p>
 
-Right-click the OverflowBar symbol and choose **Edit Layout…** to return to this window. On macOS 15 and 26, you can move individual icons. OverflowBar is verified on macOS 27, where it groups icons by app. [macOS 27 support](RELEASE_NOTES_MACOS27.md)
+To bring an icon back, right-click OverflowBar, choose **Edit Layout…**, uncheck the icon and click **Apply**. **Discard** cancels pending changes.
+
+On macOS 15 and 26, you can move individual icons. On [macOS 27](RELEASE_NOTES_MACOS27.md), icons move together by app. OverflowBar needs a matching Menu Bar switch and closes the System Settings window after changing it, even if it was already open.
 
 ### Keyboard shortcuts
 
-| Action | Keys |
+| In the second row | Keys |
 | --- | --- |
-| Move the selected item between rows | <kbd>Return</kbd> |
-| Apply the layout | <kbd>⌘</kbd> + <kbd>Return</kbd> |
-| Navigate the second row | <kbd>←</kbd> <kbd>→</kbd> |
-| Open the selected icon | <kbd>Return</kbd> |
-| Trigger a secondary click | <kbd>Shift</kbd> + <kbd>Return</kbd> |
-| Close the second row | <kbd>Esc</kbd> |
+| Select an icon | <kbd>←</kbd> <kbd>→</kbd> |
+| Open it | <kbd>Return</kbd> |
+| Right-click it | <kbd>Shift</kbd> + <kbd>Return</kbd> |
+| Close the row | <kbd>Esc</kbd> |
 
-## Privacy and recovery
+In the layout editor, <kbd>Return</kbd> moves the selected icon between rows. <kbd>⌘</kbd> + <kbd>Return</kbd> applies your changes.
+
+## Common questions
 
 <details>
-<summary><strong>Why does OverflowBar request Screen Recording?</strong></summary>
+<summary><strong>Can I skip Screen Recording?</strong></summary>
 
-On macOS 15 and 26, this optional permission lets OverflowBar show live status icons, such as a sync indicator. You can still hide and open icons using Accessibility alone. On macOS 27, the second row uses app artwork. Icon previews and layout choices stay on your Mac.
+Yes. Accessibility is enough to move and open icons. On macOS 15 and 26, optional Screen Recording shows live status changes, like a sync indicator. On macOS 27, the row uses app icons. Previews and layout choices stay on your Mac.
 
 [Manage permissions](docs/PERMISSIONS.md) · [Privacy](PRIVACY.md)
 
 </details>
 
 <details>
-<summary><strong>How do I bring all my icons back?</strong></summary>
+<summary><strong>How do I get all my icons back?</strong></summary>
 
-Quit OverflowBar to reveal the icons. To clear your saved selection too, choose **Layout Actions → Reset Icon Selection…** in the layout editor.
+Quit OverflowBar to restore the icons and keep your layout. To forget the layout too, choose **Layout Actions → Reset Icon Selection…** in the editor. If macOS 27 interrupts a restore, reopen OverflowBar or turn the switches back on in **System Settings → Menu Bar**.
 
 [Troubleshooting](docs/TROUBLESHOOTING.md) · [Uninstall](docs/INSTALLATION.md#uninstall)
 
 </details>
 
-## Documentation
+<details>
+<summary><strong>Which icons do I use most?</strong></summary>
 
-- **Using OverflowBar** · [Installation and compatibility](docs/INSTALLATION.md) · [User guide](docs/USAGE.md) · [macOS 27 setup and recovery](https://overflowbar.top/guides/macos-27-menu-bar/)
-- **Mac menu bar guides** · [Hide icons without quitting apps](https://overflowbar.top/guides/hide-menu-bar-icons-mac/) · [Find icons behind the notch](https://overflowbar.top/guides/mac-menu-bar-overflow/) · [Compare menu bar managers](https://overflowbar.top/guides/mac-menu-bar-managers/)
-- **Building from source** · [Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Release notes](RELEASE_NOTES.md)
-- **Contributing** · [Contributor guide](CONTRIBUTING.md) · [Report a security issue privately](https://github.com/EvanProgramming/OverflowBar/security/advisories/new)
+Once you’ve opened an icon from the second row, your [Year in Review](docs/USAGE.md#year-in-review) is available from December 20 through January 31. Right-click OverflowBar and choose **Year in Review…** to see your local stats. You can turn off per-app counts in Settings.
+
+</details>
+
+<details>
+<summary><strong>What if an icon is behind the notch?</strong></summary>
+
+[Find the missing icon](https://overflowbar.top/guides/mac-menu-bar-overflow/), then [move less-used icons](https://overflowbar.top/guides/hide-menu-bar-icons-mac/) to make room. The [macOS 27 guide](https://overflowbar.top/guides/macos-27-menu-bar/) explains which apps have visibility switches.
+
+[Compare menu bar managers](https://overflowbar.top/guides/mac-menu-bar-managers/)
+
+</details>
+
+## Behind the menu bar
+
+OverflowBar is a native Mac app built with AppKit and SwiftUI. [Build it locally](docs/DEVELOPMENT.md), [explore the engine](docs/ARCHITECTURE.md) or [contribute](CONTRIBUTING.md).
+
+If an icon won’t open, [report a bug](https://github.com/EvanProgramming/OverflowBar/issues/new/choose) with the app name and your macOS and OverflowBar versions. Keep security issues out of public reports. [Security policy](SECURITY.md)
 
 ---
 
 OverflowBar is licensed under [GPL-3.0](LICENSE). Earlier code retains its [original MIT notice](LICENSE-MIT-ORIGINAL). The native engine includes work from [Ice](https://github.com/jordanbaird/Ice) and [Thaw](https://github.com/thaw-app/Thaw). [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+<p align="center">
+  <a href="https://overflowbar.top/"><img src="assets/overflowbar-icon.png" width="48" height="48" alt="OverflowBar website" /></a><br />
+  <strong>Thanks for making room.</strong><br />
+  <a href="https://github.com/EvanProgramming/OverflowBar">Star on GitHub</a> · <a href="https://overflowbar.top/">Website</a> · <a href="https://overflowbar.top/zh/">中文官网</a>
+</p>
