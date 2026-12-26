@@ -1,9 +1,9 @@
 <h1 align="center">
   <picture>
-    <source media="(max-width: 520px) and (prefers-color-scheme: dark)" srcset="assets/overflowbar-mobile-dark.webp" />
-    <source media="(max-width: 520px)" srcset="assets/overflowbar-mobile-light.webp" />
-    <source media="(prefers-color-scheme: dark)" srcset="assets/overflowbar-dark.webp" />
-    <img src="assets/overflowbar-light.webp" width="100%" alt="OverflowBar" />
+    <source media="(max-width: 520px) and (prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-mobile-dark.webp" />
+    <source media="(max-width: 520px)" srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-mobile-light.webp" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-dark.webp" />
+    <img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-light.webp" width="100%" alt="OverflowBar" />
   </picture>
 </h1>
 
@@ -14,10 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">
-    <picture>
-      <source srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-en.png" />
-      <img src="assets/mac-button-en.png" width="220" height="60" alt="Download for Mac" />
-    </picture>
+    <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-en.png" width="220" height="60" alt="Download for Mac" /></picture>
   </a>
   <br />
   <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">Download</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · Free &amp; open source · macOS&nbsp;15+</sub>
@@ -35,7 +32,7 @@
 
 <p align="center">
   <br />
-  <a href="docs/USAGE.md#open-an-icon"><img src="docs/assets/second-row-redesign.png" width="440" alt="OverflowBar’s second row with five icons and the optional layout and settings buttons" /></a><br />
+  <a href="docs/USAGE.md#open-an-icon"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/second-row-redesign.png" width="440" height="172" alt="OverflowBar’s second row with five icons and the optional layout and settings buttons" /></a><br />
   <sub>Your original menus are still a click away.</sub>
 </p>
 
@@ -69,10 +66,10 @@ Your sync app runs all day. How often do you click its icon?
 
 1. Click the sample menu bar in [OverflowBar Setup](docs/USAGE.md#first-launch). Enable **Accessibility** so OverflowBar can move icons and open their menus, then click **Continue**.
 2. In **Menu Bar Layout**, drag the sync icon to **Second Row** or tick its checkbox. Click **Apply** to hide the original.
-3. Next time you want to pause a transfer, click the OverflowBar symbol <picture><img src="assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> in your menu bar, then the sync icon. You’ll see the same menu you always use.
+3. Next time you want to pause a transfer, click the OverflowBar symbol <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> in your menu bar, then the sync icon. You’ll see the same menu you always use.
 
 <p align="center">
-  <a href="docs/assets/layout-preview.png"><img src="docs/assets/layout-preview.png" width="620" alt="Menu Bar Layout with Music and Shortcuts checked for the second row and Mail unchecked" /></a><br />
+  <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png" width="620" height="451" alt="Menu Bar Layout with Music and Shortcuts checked for the second row and Mail unchecked" /></a><br />
   <sub>Mail stays in the menu bar. Shortcuts and Music share the second row.</sub>
 </p>
 
@@ -138,7 +135,7 @@ If an icon won’t open, [report a bug](https://github.com/EvanProgramming/Overf
 OverflowBar is licensed under [GPL-3.0](LICENSE). Earlier code retains its [original MIT notice](LICENSE-MIT-ORIGINAL). The native engine includes work from [Ice](https://github.com/jordanbaird/Ice) and [Thaw](https://github.com/thaw-app/Thaw). [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 <p align="center">
-  <a href="https://overflowbar.top/"><img src="assets/overflowbar-icon.png" width="48" height="48" alt="OverflowBar website" /></a><br />
+  <a href="https://overflowbar.top/"><picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-icon.png" width="48" height="48" alt="OverflowBar website" /></picture></a><br />
   <strong>Thanks for making room.</strong><br />
   <a href="https://github.com/EvanProgramming/OverflowBar">Star on GitHub</a> · <a href="https://overflowbar.top/">Website</a> · <a href="https://overflowbar.top/zh/">中文官网</a>
 </p>

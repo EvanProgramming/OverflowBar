@@ -1,9 +1,9 @@
 <h1 align="center">
   <picture>
-    <source media="(max-width: 520px) and (prefers-color-scheme: dark)" srcset="assets/overflowbar-mobile-dark.webp" />
-    <source media="(max-width: 520px)" srcset="assets/overflowbar-mobile-light.webp" />
-    <source media="(prefers-color-scheme: dark)" srcset="assets/overflowbar-dark.webp" />
-    <img src="assets/overflowbar-light.webp" width="100%" alt="OverflowBar" />
+    <source media="(max-width: 520px) and (prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-mobile-dark.webp" />
+    <source media="(max-width: 520px)" srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-mobile-light.webp" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-dark.webp" />
+    <img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-light.webp" width="100%" alt="OverflowBar" />
   </picture>
 </h1>
 
@@ -14,10 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">
-    <picture>
-      <source srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-zh.png" />
-      <img src="assets/mac-button-zh.png" width="220" height="60" alt="下载 Mac 版" />
-    </picture>
+    <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-zh.png" width="220" height="60" alt="下载 Mac 版" /></picture>
   </a>
   <br />
   <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">下载 DMG</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · 免费开源 · macOS&nbsp;15、26&nbsp;和&nbsp;27</sub>
@@ -35,7 +32,7 @@
 
 <p align="center">
   <br />
-  <a href="docs/USAGE.md#open-an-icon"><img src="docs/assets/second-row-redesign.png" width="440" alt="展开的第二排，右侧是可选的布局和设置按钮" /></a><br />
+  <a href="docs/USAGE.md#open-an-icon"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/second-row-redesign.png" width="440" height="172" alt="展开的第二排，右侧是可选的布局和设置按钮" /></a><br />
   <sub>点图标，打开的还是 App 自己的菜单。</sub>
 </p>
 
@@ -70,10 +67,10 @@ brew install --cask EvanProgramming/overflowbar/overflowbar</code></pre>
 
 1. 在 [OverflowBar Setup](docs/USAGE.md#first-launch) 里点一下示例菜单栏，试试第二排。点 **Accessibility** 旁边的 **Enable…**，按提示开启「辅助功能」，然后点 **Continue**。
 2. 在 **Menu Bar Layout** 里，把网盘图标拖到 **Second Row**，或勾选右侧的方框。点 **Apply**，原来的图标就会隐藏。
-3. 想暂停同步时，点菜单栏里的 OverflowBar 图标 <picture><img src="assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> 展开第二排，再点网盘图标，弹出来的还是网盘自己的菜单。
+3. 想暂停同步时，点菜单栏里的 OverflowBar 图标 <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> 展开第二排，再点网盘图标，弹出来的还是网盘自己的菜单。
 
 <p align="center">
-  <a href="docs/assets/layout-preview.png"><img src="docs/assets/layout-preview.png" width="620" alt="布局编辑器里，邮件留在菜单栏，快捷指令和音乐放在第二排" /></a><br />
+  <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png" width="620" height="451" alt="布局编辑器里，邮件留在菜单栏，快捷指令和音乐放在第二排" /></a><br />
   <sub>邮件留在上面，快捷指令和音乐放在第二排。</sub>
 </p>
 
@@ -139,7 +136,7 @@ macOS 15 和 26 可以按图标选。**macOS 27** 用系统的菜单栏开关，
 OverflowBar 采用 [GPL-3.0](LICENSE) 协议。早期代码保留[原 MIT 声明](LICENSE-MIT-ORIGINAL)。菜单栏引擎用到了 [Ice](https://github.com/jordanbaird/Ice) 和 [Thaw](https://github.com/thaw-app/Thaw) 的代码，详见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 <p align="center">
-  <a href="https://overflowbar.top/zh/"><img src="assets/overflowbar-icon.png" width="48" height="48" alt="OverflowBar 中文官网" /></a><br />
+  <a href="https://overflowbar.top/zh/"><picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/overflowbar-icon.png" width="48" height="48" alt="OverflowBar 中文官网" /></picture></a><br />
   <strong>谢谢你给 OverflowBar 留了个位置。</strong><br />
   <a href="https://github.com/EvanProgramming/OverflowBar">在 GitHub 上点个 Star</a> · <a href="https://overflowbar.top/zh/">中文官网</a>
 </p>
