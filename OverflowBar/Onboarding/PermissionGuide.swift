@@ -4,6 +4,8 @@ import SwiftUI
 enum GuidedPermission {
     case accessibility, screenRecording
 
+    var name: String { self == .accessibility ? "Accessibility" : "Screen Recording" }
+
     var settingsURL: URL {
         let anchor = self == .accessibility ? "Privacy_Accessibility" : "Privacy_ScreenCapture"
         return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!
@@ -24,6 +26,7 @@ enum GuidedPermission {
 
 @MainActor
 protocol PermissionGuiding: AnyObject {
+    func rememberSource()
     func open(_ permission: GuidedPermission) -> Bool
     func followSettings() -> Bool
     func dismiss(returnToApp: Bool)
@@ -35,8 +38,11 @@ final class PermissionGuide: PermissionGuiding {
     private var panel: NSPanel?
     private var foundSettings = false
 
-    func open(_ permission: GuidedPermission) -> Bool {
+    func rememberSource() {
         source = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.orderedWindows.first(where: { $0.isVisible && $0.canBecomeMain })
+    }
+
+    func open(_ permission: GuidedPermission) -> Bool {
         guard NSWorkspace.shared.open(permission.settingsURL) else { return false }
         let content = NSHostingView(rootView: PermissionGuideView(permission: permission) { [weak self] in
             self?.dismiss(returnToApp: true)
@@ -88,9 +94,8 @@ final class PermissionGuide: PermissionGuiding {
     }
 
     func dismiss(returnToApp: Bool) {
-        guard let panel else { return }
+        panel?.orderOut(nil)
         self.panel = nil
-        panel.orderOut(nil)
         if returnToApp, let source, source.isVisible,
            NSWorkspace.shared.frontmostApplication?.bundleIdentifier == MenuBarSwitchTarget.settingsBundle {
             source.makeKeyAndOrderFront(nil)
@@ -134,23 +139,19 @@ private struct PermissionGuideView: View {
 
     private var instruction: String {
         if permission.usesPicker { return "Use + to add OverflowBar" }
-        return permission == .screenRecording ? "Drag OverflowBar into the top list" : "Drag OverflowBar into the list"
+        return "Turn on OverflowBar"
     }
 
     var body: some View {
         SecondRowGlass(isPresented: true, inFloatingPanel: true) {
             HStack(spacing: 12) {
-                if permission.usesPicker {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
-                        .accessibilityHidden(true)
-                } else {
-                    AppBundleIcon().frame(width: 52, height: 52)
-                        .help(instruction)
-                }
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(instruction).font(.title3.weight(.semibold))
                     Text(permission.usesPicker ? "Select OverflowBar and follow the prompts." :
-                            "Or use + to add it. If it’s listed, turn it on.")
+                            (permission == .screenRecording ? "If macOS asks you to quit, choose Later." :
+                                "Return to setup once the switch is on."))
                         .font(.callout)
                         .foregroundStyle(.primary.opacity(0.8))
                 }
@@ -171,49 +172,5 @@ private struct PermissionGuideView: View {
         }
         .fixedSize()
         .padding(OverflowPanelLayout.glassInset)
-    }
-}
-
-private struct AppBundleIcon: NSViewRepresentable {
-    func makeNSView(context: Context) -> AppBundleDragSource {
-        let view = AppBundleDragSource()
-        view.setAccessibilityElement(true)
-        view.setAccessibilityRole(.image)
-        view.setAccessibilityLabel("OverflowBar application")
-        view.setAccessibilityHelp("Drag into the permission list or use the Add button in System Settings.")
-        return view
-    }
-
-    func updateNSView(_ nsView: AppBundleDragSource, context: Context) {}
-}
-
-private final class AppBundleDragSource: NSView, NSDraggingSource {
-    private var start: CGPoint?
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSApp.applicationIconImage.draw(in: bounds)
-    }
-
-    override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .openHand)
-    }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func mouseDown(with event: NSEvent) {
-        start = event.locationInWindow
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        let point = event.locationInWindow
-        guard let start, hypot(point.x - start.x, point.y - start.y) >= 3 else { return }
-        self.start = nil
-        let item = NSDraggingItem(pasteboardWriter: Bundle.main.bundleURL as NSURL)
-        item.setDraggingFrame(bounds, contents: NSApp.applicationIconImage)
-        beginDraggingSession(with: [item], event: event, source: self)
-    }
-
-    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        .copy
     }
 }

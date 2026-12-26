@@ -137,6 +137,8 @@ struct EngineCaptureFrame: Codable, Sendable {
 @objc protocol EngineWorkerProtocol {
     func resolve(_ target: Data, reply: @escaping (Data?, String?) -> Void)
     func discover(_ reply: @escaping (Data?, String?) -> Void)
+    func preflightCapture(_ reply: @escaping (Bool) -> Void)
+    func requestCapturePermission(_ reply: @escaping (Bool) -> Void)
     func capture(_ windowIDs: [NSNumber], reply: @escaping (Data?, String?) -> Void)
     func press(_ request: Data, reply: @escaping (Bool, String?) -> Void)
     func menuBarSwitch(_ request: Data, reply: @escaping (Data?, String?) -> Void)

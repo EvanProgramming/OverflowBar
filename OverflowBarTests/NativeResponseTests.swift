@@ -36,10 +36,32 @@ final class NativeResponseTests: XCTestCase {
         let popover = NativeInterfaceWindow(id: 14, pid: 99, layer: Int(CGWindowLevelForKey(.floatingWindow)), frame: CGRect(x: 8, y: 24, width: 220, height: 260))
         XCTAssertEqual(NativeResponseVerifier.observe(before: [], windows: [popover], pids: [5], original: item, current: item), .openedInterface(14))
     }
-    func testAccessibilityPressIsReservedForElectronTrayItems() {
+    func testAdvertisedPressCanReachTheSourceBehindAHostedIcon() {
         XCTAssertTrue(NativeActivationPolicy.usesAccessibilityPress(isElectron: true, supportsPress: true))
         XCTAssertFalse(NativeActivationPolicy.usesAccessibilityPress(isElectron: false, supportsPress: true))
         XCTAssertFalse(NativeActivationPolicy.usesAccessibilityPress(isElectron: true, supportsPress: false))
+        XCTAssertTrue(NativeActivationPolicy.usesAccessibilityPress(isElectron: false, supportsPress: true, hosted: true))
+        XCTAssertFalse(NativeActivationPolicy.usesAccessibilityPress(isElectron: false, supportsPress: false, hosted: true))
+    }
+
+    func testUncertainPressNeverFallsThroughToASecondClick() {
+        XCTAssertEqual(ExtrasDiscovery.pressResult(.success), .sent)
+        XCTAssertEqual(ExtrasDiscovery.pressResult(.cannotComplete), .sent)
+        XCTAssertEqual(ExtrasDiscovery.pressResult(.actionUnsupported), .unsupported)
+        XCTAssertEqual(ExtrasDiscovery.pressResult(.invalidUIElement), .unavailable)
+        XCTAssertEqual(ExtrasDiscovery.pressResult(.apiDisabled), .unavailable)
+    }
+
+    func testAbsentMenuDoesNotBlockAnotherSelectionOrForgetADisplacedIcon() {
+        var lifecycle = NativeInterfaceLifecycle(before: [1, 2])
+        XCTAssertTrue(lifecycle.canYield(to: [1], moved: false))
+        XCTAssertFalse(lifecycle.canYield(to: [1], moved: true))
+        // A late window may have appeared between samples.
+        XCTAssertFalse(lifecycle.canYield(to: [1, 3], moved: false))
+        XCTAssertFalse(lifecycle.observe([1, 3]))
+        XCTAssertFalse(lifecycle.canYield(to: [1, 3], moved: false))
+        XCTAssertFalse(lifecycle.canYield(to: [1], moved: false))
+        XCTAssertTrue(lifecycle.observe([1]))
     }
     func testUnanchoredSystemPopupDoesNotCountAsTargetResponse() {
         let item = CGRect(x: 20, y: 0, width: 24, height: 24)

@@ -65,7 +65,7 @@ brew install --cask EvanProgramming/overflowbar/overflowbar</code></pre>
 
 网盘得一直开着同步文件，但一天能点几次网盘图标？
 
-1. 在 [OverflowBar Setup](docs/USAGE.md#first-launch) 里点一下示例菜单栏，试试第二排。点 **Accessibility** 旁边的 **Enable…**，按提示开启「辅助功能」，然后点 **Continue**。
+1. 在 [OverflowBar Setup](docs/USAGE.md#first-launch) 里点一下示例菜单栏，试试第二排。按提示给 OverflowBar 开启「辅助功能」，再进入布局编辑器。
 2. 在 **Menu Bar Layout** 里，把网盘图标拖到 **Second Row**，或勾选右侧的方框。点 **Apply**，原来的图标就会隐藏。
 3. 想暂停同步时，点菜单栏里的 OverflowBar 图标 <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> 展开第二排，再点网盘图标，弹出来的还是网盘自己的菜单。
 

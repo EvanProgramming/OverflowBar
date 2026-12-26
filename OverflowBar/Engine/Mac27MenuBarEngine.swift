@@ -18,6 +18,7 @@ import ApplicationServices
     private var settingsForSession: NSRunningApplication?
     private var launchedSettingsForSession = false
     private var rehideTask: Task<Void, Never>?
+    var waitingForMenuDismissal: Bool { rehideTask != nil }
     private var temporarilyRevealed: MenuBarSwitchTarget?
     private var busy = false
     private var isStopping = false
@@ -230,6 +231,7 @@ import ApplicationServices
                         self.ownedThisSession.remove(target)
                         self.manuallyRevealed.insert(target)
                         self.visibility?(!self.journal.pending.isEmpty)
+                        self.recoveryRequired?()
                         self.message?("The original stayed accessible. Use Retry Hiding to hide it again.")
                     } catch {
                         self.message?("The app’s switch needs recovery. In Menu Bar Layout, choose Layout Actions → Restore Originals.")
@@ -246,6 +248,7 @@ import ApplicationServices
         manuallyRevealed.insert(target)
         ownedThisSession.remove(target)
         visibility?(!journal.pending.isEmpty)
+        recoveryRequired?()
     }
 
     func cancel() { rehideTask?.cancel() }

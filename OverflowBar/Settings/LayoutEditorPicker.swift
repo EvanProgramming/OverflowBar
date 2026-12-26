@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Each macOS 27 visibility switch controls every icon with the same app identifier.
 struct LayoutChoice: Identifiable {
@@ -7,11 +6,14 @@ struct LayoutChoice: Identifiable {
     let item: MenuBarItem
     var iconCount: Int
 
-    static func choices(from items: [MenuBarItem], usesAppHiding: Bool) -> [Self] {
+    static func choices(from items: [MenuBarItem], usesAppHiding: Bool, search: String = "") -> [Self] {
         var result: [Self] = []
         var positions: [String: Int] = [:]
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        var matches = Set<String>()
         for item in items {
             guard let id = item.layoutSelectionID(usesAppHiding: usesAppHiding) else { continue }
+            if !term.isEmpty, item.tooltip.localizedStandardContains(term) { matches.insert(id) }
             if let index = positions[id] {
                 result[index].iconCount += 1
             } else {
@@ -19,16 +21,7 @@ struct LayoutChoice: Identifiable {
                 result.append(Self(id: id, item: item, iconCount: 1))
             }
         }
-        return result
-    }
-}
-
-private struct LayoutDragItem: Codable, Transferable {
-    let selectionID: String
-
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: .json)
-            .visibility(.ownProcess)
+        return term.isEmpty ? result : result.filter { matches.contains($0.id) }
     }
 }
 
@@ -54,18 +47,79 @@ private struct LayoutItemArtwork: View {
     }
 }
 
-private enum LayoutDestination: String, CaseIterable {
+enum LayoutDestination: String {
     case menuBar = "Menu Bar"
     case secondRow = "Second Row"
+
+    static let menuBarHeight: CGFloat = 38
+
+    init?(at point: CGPoint, in preview: CGRect) {
+        guard preview.contains(point) else { return nil }
+        self = point.y < preview.minY + Self.menuBarHeight ? .menuBar : .secondRow
+    }
+}
+
+/// A move stays within this editor. Use the final pointer position even when
+/// a quick drag ends before the destination has drawn its highlight.
+@MainActor @Observable
+final class LayoutDrag {
+    var preview = CGRect.zero
+    var item: MenuBarItem?
+    var location = CGPoint.zero
+    var target: LayoutDestination? {
+        item == nil ? nil : LayoutDestination(at: location, in: preview)
+    }
+}
+
+private struct LayoutDragSource: ViewModifier {
+    let drag: LayoutDrag
+    let item: MenuBarItem
+    var enabled = true
+    let onSelectionChange: (MenuBarItem, Bool) -> Void
+    @GestureState private var active = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .highPriorityGesture(DragGesture(minimumDistance: 5, coordinateSpace: .global)
+                .updating($active) { _, active, _ in active = true }
+                .onChanged { event in
+                    drag.item = item
+                    drag.location = event.location
+                }
+                .onEnded { event in
+                    defer { drag.item = nil }
+                    guard let target = LayoutDestination(at: event.location, in: drag.preview) else { return }
+                    onSelectionChange(item, target == .secondRow)
+                }, isEnabled: enabled)
+            .onChange(of: active) { if !active { drag.item = nil } }
+            .onDisappear { if drag.item?.id == item.id { drag.item = nil } }
+    }
+}
+
+struct LayoutDragArtwork: View {
+    let drag: LayoutDrag
+
+    var body: some View {
+        if let item = drag.item {
+            LayoutItemArtwork(item: item, size: 22)
+                .padding(5)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                .shadow(color: .black.opacity(0.15), radius: 3, y: 2)
+                .position(x: drag.location.x - drag.preview.minX, y: drag.location.y - drag.preview.minY)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
 }
 
 struct LayoutPreview: View {
+    let drag: LayoutDrag
     let items: [MenuBarItem]
     let selectedIDs: Set<String>
     let usesAppHiding: Bool
     var selectedOrder: [String]? = nil
     var onSelectionChange: ((MenuBarItem, Bool) -> Void)? = nil
-    @State private var targetedDestination: LayoutDestination?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.menuBarMaterial) private var material
@@ -73,7 +127,7 @@ struct LayoutPreview: View {
     var body: some View {
         VStack(spacing: 0) {
             lane(.menuBar)
-                .frame(height: 38)
+                .frame(height: LayoutDestination.menuBarHeight)
                 .background(material.menuBarFill)
             lane(.secondRow)
                 .frame(height: 76)
@@ -93,7 +147,7 @@ struct LayoutPreview: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: selectedIDs)
-        .onChange(of: selectedIDs) { targetedDestination = nil }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { drag.preview = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Layout Preview")
         .help("Click or drag icons between rows. Apply to save your changes.")
@@ -118,7 +172,7 @@ struct LayoutPreview: View {
                 .font(.body.weight(.medium))
                 .foregroundStyle(isSecondRow && !material.isOpaque ? Color.white : .primary)
                 .fixedSize()
-                .accessibilityValue("\(icons.count) icons")
+                .accessibilityValue(icons.count == 1 ? "1 icon" : "\(icons.count) icons")
             Spacer(minLength: 0)
             if isSecondRow {
                 SecondRowGlass(isPresented: true) {
@@ -140,24 +194,12 @@ struct LayoutPreview: View {
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .overlay {
-            if targetedDestination == destination {
+            if drag.target == destination {
                 Rectangle()
                     .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 3)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-        }
-        .dropDestination(for: LayoutDragItem.self) { transfers, _ in
-            targetedDestination = nil
-            guard let onSelectionChange else { return false }
-            let ids = Set(transfers.map(\.selectionID))
-            let choices = LayoutChoice.choices(from: items, usesAppHiding: usesAppHiding)
-                .filter { ids.contains($0.id) && selectedIDs.contains($0.id) != isSecondRow }
-            for choice in choices { onSelectionChange(choice.item, isSecondRow) }
-            return !choices.isEmpty
-        } isTargeted: { active in
-            if active && onSelectionChange != nil { targetedDestination = destination }
-            else if targetedDestination == destination { targetedDestination = nil }
         }
     }
 
@@ -182,10 +224,10 @@ struct LayoutPreview: View {
             .frame(width: slot, height: slot)
             .contentShape(Rectangle())
         let command = isSecondRow ? "Move to Menu Bar" : "Move to Second Row"
-        if let onSelectionChange, let id = item.layoutSelectionID(usesAppHiding: usesAppHiding) {
+        if let onSelectionChange, item.layoutSelectionID(usesAppHiding: usesAppHiding) != nil {
             Button { onSelectionChange(item, !isSecondRow) } label: { artwork }
                 .buttonStyle(SecondRowButtonStyle())
-                .draggable(LayoutDragItem(selectionID: id))
+                .modifier(LayoutDragSource(drag: drag, item: item, onSelectionChange: onSelectionChange))
                 .contextMenu { Button(command) { onSelectionChange(item, !isSecondRow) } }
                 .accessibilityLabel("\(command), \(item.tooltip)")
                 .help("\(item.tooltip) · \(command)")
@@ -217,18 +259,26 @@ private enum LayoutTableRow: Identifiable {
 }
 
 struct LayoutSelectionPicker: View {
+    let drag: LayoutDrag
     let items: [MenuBarItem]
     let selectedIDs: Set<String>
     let usesAppHiding: Bool
     let allowsSelection: Bool
+    let search: String
+    let onClearSearch: () -> Void
     let onRefresh: () -> Void
     let onSelectionChange: (MenuBarItem, Bool) -> Void
     @State private var selectedRow: LayoutTableRow.ID?
     @State private var showsUnavailable = false
+    @FocusState private var tableFocused: Bool
 
     var body: some View {
-        let choices = LayoutChoice.choices(from: items, usesAppHiding: usesAppHiding)
-        let unavailable = items.filter { $0.layoutSelectionID(usesAppHiding: usesAppHiding) == nil }
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let choices = LayoutChoice.choices(from: items, usesAppHiding: usesAppHiding, search: term)
+        let unavailable = items.filter {
+            $0.layoutSelectionID(usesAppHiding: usesAppHiding) == nil &&
+                (term.isEmpty || $0.tooltip.localizedStandardContains(term))
+        }
         VStack(alignment: .leading, spacing: 0) {
             if items.isEmpty {
                 ContentUnavailableView {
@@ -239,10 +289,17 @@ struct LayoutSelectionPicker: View {
                     Button("Refresh", action: onRefresh)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !term.isEmpty && choices.isEmpty && unavailable.isEmpty {
+                ContentUnavailableView {
+                    Label(usesAppHiding ? "No matching apps" : "No matching icons", systemImage: "magnifyingglass")
+                } actions: {
+                    Button("Clear Search", action: onClearSearch)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 if choices.isEmpty || usesAppHiding {
-                    Text(choices.isEmpty ? "Open an app with a movable menu bar item to get started." :
-                            "Each app’s menu bar items share one location.")
+                    Text(choices.isEmpty ? "These icons can’t be moved." :
+                            "All icons from the same app move together.")
                         .font(.callout)
                         .foregroundStyle(.primary.opacity(0.8))
                         .padding(.horizontal, 20)
@@ -258,19 +315,19 @@ struct LayoutSelectionPicker: View {
                     .width(132)
                 } rows: {
                     ForEach(choices) { choice in
-                        if allowsSelection {
-                            TableRow(LayoutTableRow.choice(choice)).draggable(LayoutDragItem(selectionID: choice.id))
-                        } else {
-                            TableRow(LayoutTableRow.choice(choice))
-                        }
+                        TableRow(LayoutTableRow.choice(choice))
                     }
-                    if !unavailable.isEmpty {
+                    if !unavailable.isEmpty && !term.isEmpty {
+                        ForEach(unavailable) { item in TableRow(LayoutTableRow.unavailable(item)) }
+                    } else if !unavailable.isEmpty {
                         DisclosureTableRow(LayoutTableRow.otherItems(unavailable.count), isExpanded: $showsUnavailable) {
                             ForEach(unavailable) { item in TableRow(LayoutTableRow.unavailable(item)) }
                         }
                     }
                 }
                 .tableStyle(.inset)
+                .focused($tableFocused)
+                .onChange(of: term) { selectedRow = nil }
                 .alternatingRowBackgrounds(.disabled)
                 .contextMenu(forSelectionType: LayoutTableRow.ID.self) { ids in
                     if let choice = selectedChoice(ids.first, in: choices) {
@@ -301,11 +358,11 @@ struct LayoutSelectionPicker: View {
     private func itemName(_ row: LayoutTableRow) -> some View {
         switch row {
         case .otherItems(let count):
-            Text("Other Icons (\(count))").foregroundStyle(.primary.opacity(0.8))
+            Text("Fixed Icons (\(count))").foregroundStyle(.secondary)
         case .unavailable(let item):
             HStack(spacing: 8) {
                 LayoutItemArtwork(item: item, size: 18)
-                Text(item.title.isEmpty ? item.ownerName : item.title)
+                Text(item.detailTitle ?? item.ownerName)
                     .lineLimit(1)
             }
             .help(item.tooltip)
@@ -316,13 +373,25 @@ struct LayoutSelectionPicker: View {
                     Text(choice.item.ownerName)
                     if choice.iconCount > 1 {
                         Text("\(choice.iconCount) menu bar items").font(.caption).foregroundStyle(.primary.opacity(0.8))
-                    } else if !choice.item.title.isEmpty && choice.item.title != choice.item.ownerName {
-                        Text(choice.item.title).font(.caption).foregroundStyle(.primary.opacity(0.8))
+                    } else if let detail = choice.item.detailTitle {
+                        Text(detail).font(.caption).foregroundStyle(.primary.opacity(0.8))
                     }
                 }
                 .lineLimit(1)
             }
             .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                selectedRow = .choice(choice.id)
+                tableFocused = true
+                if allowsSelection, let event = NSApp.currentEvent,
+                   event.type == .leftMouseUp || event.type == .leftMouseDown, event.clickCount == 2 {
+                    onSelectionChange(choice.item, !selectedIDs.contains(choice.id))
+                }
+            }
+            .modifier(LayoutDragSource(drag: drag, item: choice.item, enabled: allowsSelection,
+                                       onSelectionChange: onSelectionChange))
             .help(choice.item.tooltip)
         }
     }

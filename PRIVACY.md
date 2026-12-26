@@ -6,7 +6,9 @@ OverflowBar processes menu-bar layout and item captures locally. It does not sen
 
 Accessibility identifies menu-bar controls and supports arrangement and activation. Native menu-bar operations can post mouse events and temporarily move and restore the pointer. Operations are bounded, cancellable, and cleaned up after failure.
 
-On macOS 15 and 26, Screen & System Audio Recording enables point-in-time captures of selected status-item windows. On macOS 27, the second row uses app icons. Captures stay in bounded memory, are not uploaded, and are not kept as screenshot history. The recyclable capture helper contains the system's private-capture leak.
+On macOS 15 and 26, optional Screen Recording allows snapshots of selected menu bar icons while the second row is open. OverflowBar does not record audio. Turning off **Live icon previews** in Settings stops refreshes and clears cached previews without changing the system permission. Captures stay in memory on your Mac. On macOS 27, the second row uses app icons.
+
+OverflowBar saves your layout and any unapplied edits locally, so an interruption or restart doesn’t lose your work. The edits store item or app identifiers and the row you chose. Applying or discarding the changes clears the saved draft.
 
 Permission denial is shown in setup and settings. Unknown controls are not guessed or clicked. The app uses private macOS APIs to support off-screen menu-bar windows; operating-system changes can affect compatibility.
 
@@ -32,7 +34,9 @@ Sparkle contacts the configured GitHub release feed to check for signed updates.
 
 ## Signing and permission changes
 
-Community builds are ad-hoc signed. Replacing a local build can require permission reauthorization. Remove only OverflowBar's stale permission entry; leave other applications' grants unchanged.
+Community builds use ad hoc signing. After an update, macOS may ask you to approve OverflowBar again. OverflowBar stores the app’s signing requirement or build number for the last version allowed to use each feature. It uses this local hint to offer recovery and checks access with macOS. It also records when you requested live previews so an immediate relaunch can return to Permissions.
+
+**Repair Access** asks for confirmation before using Apple’s `tccutil` to reset the selected permission for OverflowBar alone. Only macOS can grant access. Canceling the confirmation leaves the permission unchanged.
 
 See [Permissions](docs/PERMISSIONS.md) for purpose, denial, and recovery details.
 

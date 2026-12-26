@@ -158,6 +158,11 @@ final class UsageStore: ObservableObject {
         saveInvitations()
     }
 
+    // Rendering Settings should neither expire totals nor mark an invitation as seen.
+    func availableRecapYear(on date: Date) -> Int? {
+        Day(date).recapYear.flatMap { years[$0]?.year }
+    }
+
     func recap(on date: Date = .now) -> YearActivity? {
         let day = Day(date)
         expire(before: day)

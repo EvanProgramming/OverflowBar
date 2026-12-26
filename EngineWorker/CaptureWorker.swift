@@ -5,11 +5,15 @@ import AppKit
 import ScreenCaptureKit
 
 final class CaptureWorker {
+    static var hasAccess: Bool {
+        if #available(macOS 27, *) { return false }
+        return CGPreflightScreenCaptureAccess()
+    }
     private(set) var attempts = 0
     private let created = Date()
     var shouldRecycle: Bool { attempts >= 1800 || Date().timeIntervalSince(created) >= 60 }
     func captureOnscreen(_ requested: [UInt32]) async -> [EngineCaptureFrame] {
-        guard CGPreflightScreenCaptureAccess() else { return [] }
+        guard Self.hasAccess else { return [] }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let displays = NativeWindowBridge.displays()
@@ -39,6 +43,7 @@ final class CaptureWorker {
         return EngineCaptureFrame(windowID: id, width: image.width, height: image.height, bytesPerRow: stride, scale: Double(scale), pixels: pixels)
     }
     func capture(_ requested: [UInt32], budget: Int = 16 * 1024 * 1024) -> [EngineCaptureFrame] {
+        guard !requested.isEmpty, Self.hasAccess else { return [] }
         typealias Capture = @convention(c) (CGRect, CFArray, CGWindowImageOption) -> Unmanaged<CGImage>?
         guard let function = NativeWindowBridge.load("SLWindowListCreateImageFromArray", as: Capture.self) else { return [] }
         let allowed = NativeWindowBridge.statusWindows()

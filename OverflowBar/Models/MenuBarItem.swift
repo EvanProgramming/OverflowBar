@@ -80,22 +80,42 @@ final class MenuBarItem: ObservableObject, Identifiable {
 
     init(id: String, title: String, ownerName: String, bundleIdentifier: String?, frame: CGRect, axElement: AXUIElement?, iconImage: NSImage? = nil, applicationIcon: NSImage? = nil, supportsPressAction: Bool, windowID: CGWindowID? = nil, ownerPID: pid_t? = nil, isProtectedSystemItem: Bool = false) {
         self.id = id
-        self.title = title
-        self.ownerName = ownerName
+        let isInputMenu = bundleIdentifier == "com.apple.TextInputMenuAgent"
+        self.title = isInputMenu && title == "TextInputMenuAgent" ? "Input Menu" : title
+        self.ownerName = isInputMenu ? "Input Menu" : ownerName
         self.bundleIdentifier = bundleIdentifier
         self.frame = frame
         self.axElement = axElement
         self.iconImage = iconImage
-        self.applicationIcon = applicationIcon
+        self.applicationIcon = isInputMenu ? nil : applicationIcon
         self.supportsPressAction = supportsPressAction
         self.windowID = windowID
         self.ownerPID = ownerPID
         self.isProtectedSystemItem = isProtectedSystemItem
     }
 
+    var detailTitle: String? {
+        let padding = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{200E}\u{200F}"))
+        let value = title.trimmingCharacters(in: padding)
+        guard !value.isEmpty, value != "Unknown Status Item", value != "Status Item",
+              value.wholeMatch(of: #/Item-[0-9]+/#) == nil else { return nil }
+        let name = isProtectedSystemItem ? MenuBarSystemItemClassifier.canonicalName(value, owner: bundleIdentifier) : value
+        if name.localizedCaseInsensitiveCompare(ownerName) == .orderedSame { return nil }
+        // Some menu extras repeat the app name before an account or status.
+        if let prefix = name.range(of: ownerName, options: [.anchored, .caseInsensitive]) {
+            let rest = name[prefix.upperBound...]
+            for separator in [" — ", " – ", " - ", ": "] where rest.hasPrefix(separator) {
+                let detail = rest.dropFirst(separator.count).trimmingCharacters(in: padding)
+                return detail.isEmpty ? nil : detail
+            }
+        }
+        return name
+    }
+
     var tooltip: String {
-        if title.isEmpty || title.localizedCaseInsensitiveCompare(ownerName) == .orderedSame { return ownerName }
-        return "\(ownerName) — \(title)"
+        guard let detailTitle else { return ownerName }
+        if isProtectedSystemItem && bundleIdentifier == "com.apple.systemuiserver" { return detailTitle }
+        return "\(ownerName) — \(detailTitle)"
     }
     /// Control Center-hosted status windows contain monochrome template glyphs.
     /// Recolor those captures so white menu-bar glyphs remain visible on a
@@ -129,6 +149,7 @@ final class MenuBarItem: ObservableObject, Identifiable {
     }
 
     var fallbackSymbolName: String {
+        if bundleIdentifier == "com.apple.TextInputMenuAgent" { return "keyboard" }
         let value = title.lowercased().filter(\.isLetter)
         if value.contains("screenrecording") { return "record.circle" }
         if value.contains("controlcenter") { return "switch.2" }

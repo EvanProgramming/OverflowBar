@@ -66,7 +66,8 @@ printf '%s\n' \
     'the app contains malware. Download OverflowBar only from the official GitHub release, then open' \
     'System Settings > Privacy & Security and choose Open Anyway if macOS blocks the first launch.' \
     '' \
-    'Accessibility lets OverflowBar hide selected icons and open their menus. Screen Recording shows live icon previews.' \
+    'Allow Accessibility to arrange icons and open their menus. Screen Recording is optional.' \
+    'If an update interrupts access, use Repair Access in OverflowBar and approve the new copy when asked.' \
     > "$STAGING/Install Guide.txt"
 
 hdiutil create \

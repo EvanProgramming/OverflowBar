@@ -21,6 +21,35 @@ final class OnboardingFlowTests: XCTestCase {
         UserDefaults.standard.removePersistentDomain(forName: suite)
     }
 
+    func testUpdateKeepsCompletedSetupAndOnlyAsksForMissingAccess() {
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.set(true, forKey: "didMigrateNativeEngineV15")
+        defaults.set(true, forKey: "hasCompletedOnboarding.1.5.0")
+        defaults.set(true, forKey: "hasCompletedOnboarding.1.5.1")
+        defaults.set(["music", "mail"], forKey: "selectedNativeItemsV15")
+        let upgraded = PreferencesStore(defaults: defaults)
+        trusted = true
+        let updatedGate = OnboardingGate(preferences: upgraded, permissions: permissions)
+        XCTAssertTrue(updatedGate.canUseMenuBar())
+        XCTAssertNil(updatedGate.mode)
+
+        trusted = false
+        XCTAssertFalse(updatedGate.canUseMenuBar())
+        XCTAssertEqual(updatedGate.mode, .restoreAccess)
+        XCTAssertEqual(upgraded.selectedNativeItems, ["music", "mail"])
+        upgraded.hasCompletedOnboarding = false
+        XCTAssertFalse(PreferencesStore(defaults: defaults).hasCompletedOnboarding)
+    }
+
+    func testOldEngineAndIncompleteSetupDoNotCountAsCompletingNativeSetup() {
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.set(true, forKey: "didMigrateNativeEngineV15")
+        defaults.set(true, forKey: "hasCompletedOnboarding.1.0.19")
+        defaults.set(false, forKey: "hasCompletedOnboarding.1.5.1")
+        defaults.set(true, forKey: "hasCompletedOnboarding.unrelated")
+        XCTAssertFalse(PreferencesStore(defaults: defaults).hasCompletedOnboarding)
+    }
+
     func testFirstLaunchWithNoIconsCannotSkipOrFinishWithoutAccess() {
         XCTAssertFalse(gate.canUseMenuBar())
         XCTAssertEqual(gate.mode, .introduction)
@@ -29,6 +58,28 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertFalse(gate.finish())
         XCTAssertFalse(preferences.hasCompletedOnboarding)
         XCTAssertFalse(gate.canUseMenuBar())
+    }
+
+    func testSetupPresentsOneUsefulActionForEachAccessState() {
+        XCTAssertFalse(gate.canUseMenuBar())
+        XCTAssertEqual(gate.primaryAction, GuidedPermission.accessibility.usesPicker ? .settings : .request)
+        if !GuidedPermission.accessibility.usesPicker {
+            permissions.request(.accessibility)
+            XCTAssertEqual(gate.primaryAction, .settings)
+            permissions.stopGuidance()
+            XCTAssertEqual(gate.primaryAction, .settings)
+        }
+        trusted = true
+        permissions.refresh()
+        XCTAssertEqual(gate.primaryAction, .choose)
+        XCTAssertTrue(gate.finish())
+        gate.review()
+        XCTAssertEqual(gate.primaryAction, .done)
+        trusted = false
+        XCTAssertFalse(gate.canUseMenuBar())
+        trusted = true
+        permissions.refresh()
+        XCTAssertEqual(gate.primaryAction, .resume)
     }
 
     func testAccessLostDuringReviewStaysLockedUntilTheUserConfirmsAgain() {
@@ -55,6 +106,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertFalse(permissions.screenRecordingGranted)
         XCTAssertFalse(permissions.hasRequestedScreenRecording)
         XCTAssertTrue(preferences.hasCompletedOnboarding)
+        XCTAssertFalse(preferences.movesNewIcons)
         XCTAssertTrue(gate.canUseMenuBar())
         XCTAssertNil(gate.mode)
     }
@@ -83,6 +135,7 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertTrue(gate.canUseMenuBar())
         XCTAssertEqual(preferences.selectedNativeItems, ["one", "two"])
         XCTAssertTrue(preferences.layoutManagementEnabled)
+        XCTAssertTrue(preferences.movesNewIcons)
     }
 
     func testRevocationLocksAnOpenSessionAndAReplayCannotBypassIt() {

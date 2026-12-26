@@ -5,6 +5,381 @@ import XCTest
 
 @MainActor
 final class MenuBarItemStoreTests: XCTestCase {
+    func testSelectionSummaryOnlyCountsAvailableChoicesAndKeepsAbsentItemsSaved() throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["one", "two", "later"]
+        preferences.mac27HiddenApplications = ["com.example.app", "com.example.later"]
+        let items = [item("one"), item("two")]
+        let store = MenuBarItemStore(preferences: preferences, engine: StoreTestEngine(items: items), supportsHiding: true)
+        store.updateInventory(items)
+        XCTAssertEqual(store.layoutSelectionSummary, "2 icons in the row")
+        store.setSelected(try XCTUnwrap(store.items.first), selected: false)
+        XCTAssertEqual(store.layoutSelectionSummary, "1 change to apply")
+        store.discardMenuBarChanges()
+        store.updateInventory([])
+        XCTAssertEqual(store.layoutSelectionSummary, "Waiting for saved icons")
+        XCTAssertEqual(preferences.selectedNativeItems, ["one", "two", "later"])
+        let apps = MenuBarItemStore(preferences: preferences, engine: AppHidingTestEngine(items: items))
+        apps.updateInventory(items)
+        XCTAssertEqual(apps.layoutSelectionSummary, "1 app in the row")
+    }
+
+    func testRestoringOriginalsWhileWaitingToRetryIsFinal() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["saved"]
+        let engine = StoreTestEngine(items: [item("saved")] + layoutControls)
+        engine.applyError = EngineError.moveFailed
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        store.refresh()
+        await waitUntil { engine.applyCount == 1 && !store.nativeOperationInProgress }
+        engine.applyError = nil
+        store.revealOriginals()
+        await waitUntil { engine.applyCount == 2 && !store.nativeOperationInProgress }
+        store.refresh()
+        store.refresh()
+        await waitUntil { engine.discoverCount >= 4 }
+        XCTAssertEqual(engine.appliedSelections, [["saved"], []])
+        XCTAssertFalse(store.groupHidden)
+        XCTAssertNil(store.layoutOperationMessage)
+        XCTAssertEqual(store.hideActionTitle, "Hide Originals")
+        XCTAssertTrue(store.offersHideAction)
+    }
+
+    func testAutomaticPlacementLeavesAnOpenMenuAloneAndResumesOnDismissal() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["saved"]
+        preferences.knownNativeItems = ["saved"]
+        let engine = StoreTestEngine(items: [item("saved"), item("new")] + layoutControls)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        engine.waitingForMenuDismissal = true
+        store.refresh()
+        store.refresh()
+        for _ in 0..<10 { await Task.yield() }
+        XCTAssertEqual(engine.discoverCount, 0)
+        XCTAssertEqual(engine.applyCount, 0)
+        XCTAssertEqual(store.selectedIDs, ["saved"])
+        engine.waitingForMenuDismissal = false
+        store.refresh()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.appliedSelections, [["saved", "new"]])
+    }
+
+    func testVisibilityChangeRechecksUnresolvedWindowsWithoutFlashingAnEmptyRow() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let saved = item("saved")
+        preferences.selectedNativeItems = ["saved"]
+        var inMotion = saved
+        inMotion.persistentID = nil
+        let engine = StoreTestEngine(items: [inMotion] + layoutControls)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory([saved] + layoutControls)
+        engine.visibility?(true)
+        let settled = expectation(description: "The next displayed inventory has settled")
+        let observer = store.$items.dropFirst().sink { _ in settled.fulfill() }
+        store.refresh()
+        await waitUntil { engine.discoverCount == 1 }
+        XCTAssertEqual(store.layoutSelectionSummary, "1 icon in the row")
+        engine.items = [saved] + layoutControls
+        await fulfillment(of: [settled], timeout: 3)
+        observer.cancel()
+        XCTAssertEqual(engine.discoverCount, 2)
+        XCTAssertEqual(store.layoutSelectionSummary, "1 icon in the row")
+        XCTAssertEqual(engine.applyCount, 0)
+        // Closing the app removes the actual window. Its choice stays saved.
+        engine.items = layoutControls
+        store.refresh()
+        await waitUntil { engine.discoverCount >= 3 }
+        XCTAssertTrue(store.overflowItems.isEmpty)
+        XCTAssertEqual(store.selectedIDs, ["saved"])
+    }
+
+    func testSavedIconAppearingAfterLaunchWaitsForStablePlacementAndMovesOnlyOnce() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["first", "late"]
+        preferences.knownNativeItems = ["first", "late"]
+        let engine = StoreTestEngine(items: [item("first")] + layoutControls)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        store.refresh()
+        await waitUntil { engine.applyCount == 1 && !store.nativeOperationInProgress }
+        var late = item("late")
+        late.frame = CGRect(x: 100, y: 0, width: 26, height: 25)
+        engine.items.append(late)
+        store.refresh()
+        await waitUntil { engine.discoverCount == 3 }
+        XCTAssertEqual(engine.applyCount, 1)
+        store.refresh()
+        store.refresh()
+        await waitUntil { engine.discoverCount >= 5 && !store.nativeOperationInProgress }
+        XCTAssertEqual(engine.appliedSelections, [["first", "late"], ["first", "late"]])
+        XCTAssertEqual(preferences.selectedNativeItems, ["first", "late"])
+    }
+
+    func testStartupWaitsForMissingControlsAndRecoversOnlyOnceWithoutCanceling() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["saved"]
+        let engine = StoreTestEngine(items: [item("saved")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        var recoveries = 0
+        store.onControlsRecoveryRequested = { recoveries += 1 }
+        store.refresh()
+        await waitUntil { engine.discoverCount == 1 }
+        XCTAssertEqual(recoveries, 0)
+        store.refresh()
+        store.refresh()
+        await waitUntil { engine.discoverCount == 3 }
+        XCTAssertEqual(recoveries, 1)
+        engine.items += layoutControls
+        store.refresh()
+        store.refresh()
+        await waitUntil { store.groupHidden }
+        XCTAssertEqual(engine.cancelCount, 0)
+        XCTAssertNil(store.layoutOperationMessage)
+        XCTAssertEqual(engine.appliedSelections, [["saved"]])
+    }
+
+    func testIdentifiedControlsNeedNoRecoveryEvenIfWindowTitlesWereUnavailable() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let engine = StoreTestEngine(items: [item("saved")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.onControlsRecoveryRequested = { XCTFail("Both controls are identified by Accessibility") }
+        store.refresh()
+        await waitUntil { engine.discoverCount == 1 }
+        engine.items += layoutControls
+        store.refresh()
+        store.refresh()
+        await waitUntil { engine.discoverCount == 3 }
+        XCTAssertNil(store.layoutOperationMessage)
+    }
+
+    func testFailedAutomaticMoveGetsOnlyOneRetryAfterStableDiscovery() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["saved"]
+        let engine = StoreTestEngine(items: [item("saved")] + layoutControls)
+        engine.applyError = EngineError.moveFailed
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        for count in 1...7 {
+            store.refresh()
+            await waitUntil { engine.discoverCount == count && !store.nativeOperationInProgress }
+            XCTAssertEqual(engine.applyCount, min(count / 2, 2))
+        }
+        XCTAssertNotNil(store.layoutOperationMessage)
+        engine.applyError = nil
+        store.retryHidingSelectedIcons()
+        await waitUntil { store.groupHidden }
+        XCTAssertNil(store.layoutOperationMessage)
+        XCTAssertEqual(engine.applyCount, 3)
+    }
+
+    func testUndoAndRedoPreserveDraftOrderWithoutMovingActualIcons() throws {
+        let (preferences, suite) = makePreferences()
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            NSWindow.removeFrame(usingName: suite)
+        }
+        let engine = StoreTestEngine(items: [item("one"), item("two")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        let permissions = PermissionManager(checkAccessibility: { true }, checkScreenRecording: { false })
+        let controller = LayoutWindowController(store: store, permissions: permissions, frameAutosaveName: suite) {}
+        let undo = try XCTUnwrap(controller.window?.undoManager)
+        undo.groupsByEvent = false
+        store.updateInventory(engine.items)
+        for id in ["two", "one"] {
+            undo.beginUndoGrouping()
+            store.setSelected(try XCTUnwrap(store.items.first { $0.id == id }), selected: true)
+            undo.endUndoGrouping()
+        }
+        XCTAssertTrue(undo.canUndo)
+        undo.undo()
+        XCTAssertEqual(store.pendingSelectionOrder, ["two"])
+        XCTAssertEqual(preferences.draft(forApps: false).map(\.id), ["two"])
+        undo.redo()
+        XCTAssertEqual(store.pendingSelectionOrder, ["two", "one"])
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+        let menu = LayoutWindowController.menuBarCommands(usesAppHiding: false)
+        let open = try XCTUnwrap(menu.items.first)
+        XCTAssertFalse(controller.validateMenuItem(open))
+        undo.beginUndoGrouping()
+        store.discardMenuBarChanges()
+        undo.endUndoGrouping()
+        XCTAssertTrue(controller.validateMenuItem(open))
+        undo.undo()
+        XCTAssertEqual(store.pendingSelectionOrder, ["two", "one"])
+        store.applyMenuBarChanges()
+        XCTAssertFalse(undo.canUndo)
+        XCTAssertFalse(undo.canRedo)
+        XCTAssertTrue(preferences.draft(forApps: false).isEmpty)
+    }
+
+    func testAnotherClickWhileOpeningDoesNotStartASecondActionOrLoseCompletion() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let engine = StoreTestEngine(items: [item("one")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        let icon = try XCTUnwrap(store.items.first)
+        var results: [MenuBarActivationResult] = []
+        store.activate(icon) { results.append($0) }
+        store.activate(icon) { results.append($0) }
+        await waitUntil { !store.nativeOperationInProgress }
+        XCTAssertEqual(engine.activationCount, 1)
+        XCTAssertEqual(results, [.unavailable, .activated])
+        XCTAssertNil(store.lastActivationError)
+    }
+
+    func testTransientMenuFeedbackDoesNotLeaveRetryAfterSuccessfulRestoration() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["saved"]
+        let engine = StoreTestEngine(items: [item("saved")] + layoutControls)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        let icon = try XCTUnwrap(store.overflowItems.first)
+        engine.visibility?(true)
+        engine.activationResult = .unavailable
+        store.activate(icon)
+        await waitUntil { !store.nativeOperationInProgress }
+        XCTAssertFalse(store.offersHideAction, "An open menu is not a failed layout")
+        engine.visibility?(false)
+        engine.activationResult = .awaitingManualInterface
+        store.activate(icon)
+        await waitUntil { !store.nativeOperationInProgress }
+        XCTAssertTrue(store.lastActivationError?.contains(icon.ownerName) == true)
+        engine.visibility?(true)
+        XCTAssertNil(store.lastActivationError)
+        XCTAssertFalse(store.offersHideAction)
+        XCTAssertTrue(store.groupHidden)
+    }
+
+    func testFailedRefreshAndRemovalCannotLeaveAStaleStatusImage() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["one"]
+        let engine = StoreTestEngine(items: [item("one")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        store.setScreenRecordingAllowed(true)
+        let icon = try XCTUnwrap(store.items.first)
+        icon.iconImage = NSImage(size: .init(width: 16, height: 16))
+        await withCheckedContinuation { done in store.refreshImages { done.resume() } }
+        XCTAssertNil(icon.iconImage)
+        XCTAssertEqual(store.unavailablePreviewIDs, ["one"])
+        icon.iconImage = NSImage(size: .init(width: 16, height: 16))
+        store.setSelected(icon, selected: false)
+        store.applyMenuBarChanges()
+        XCTAssertNil(icon.iconImage)
+        XCTAssertTrue(store.unavailablePreviewIDs.isEmpty)
+    }
+
+    func testFailedDiscoveryCanBeRetriedWithoutLosingTheLastGoodLayout() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let engine = StoreTestEngine(items: [item("mail")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        XCTAssertTrue(store.isLoadingInventory)
+        store.refresh()
+        await waitUntil { store.items.count == 1 }
+        XCTAssertFalse(store.isLoadingInventory)
+        XCTAssertNil(store.layoutOperationMessage)
+        engine.discoveryError = EngineError.deadline
+        store.refresh()
+        await waitUntil { engine.discoverCount == 2 }
+        XCTAssertNotNil(store.discoveryMessage)
+        XCTAssertEqual(store.items.map(\.id), ["mail"])
+        engine.discoveryError = nil
+        store.refresh()
+        await waitUntil { engine.discoverCount == 3 }
+        XCTAssertNil(store.discoveryMessage)
+        XCTAssertNil(store.layoutOperationMessage)
+    }
+    func testLocalPreviewChoiceSurvivesLaunchAndDoesNotReplaceSystemPermission() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["mail"]
+        let engine = StoreTestEngine(items: [item("mail")])
+        let first = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        first.setScreenRecordingAllowed(true)
+        first.prefersLivePreviews = false
+        XCTAssertFalse(first.livePreviewsEnabled)
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        store.setScreenRecordingAllowed(true)
+        await withCheckedContinuation { done in store.refreshImages { done.resume() } }
+        XCTAssertEqual(engine.captureCount, 0)
+        store.setScreenRecordingAllowed(false)
+        store.prefersLivePreviews = true
+        XCTAssertFalse(store.livePreviewsEnabled)
+        store.setScreenRecordingAllowed(true)
+        XCTAssertTrue(store.livePreviewsEnabled)
+    }
+
+    func testRestartRestoresEditsAsADraftAndDiscardClearsThemAcrossLaunches() throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["mail", "music"]
+        let engine = StoreTestEngine(items: [item("mail"), item("sync"), item("notes")])
+        func launch() -> MenuBarItemStore {
+            let store = MenuBarItemStore(preferences: PreferencesStore(defaults: UserDefaults(suiteName: suite)!),
+                                         engine: engine, supportsHiding: true)
+            store.updateInventory(engine.items)
+            return store
+        }
+        let editing = launch()
+        for id in ["notes", "mail", "sync"] {
+            editing.setSelected(try XCTUnwrap(editing.items.first { $0.id == id }), selected: id != "mail")
+        }
+        let restored = launch()
+        XCTAssertEqual(restored.selectedIDs, ["mail", "music"])
+        XCTAssertEqual(restored.pendingSelectionOrder, ["music", "notes", "sync"])
+        XCTAssertTrue(restored.canApplyMenuBarChanges)
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+        let other = MenuBarItemStore(preferences: preferences, engine: AppHidingTestEngine(items: []))
+        XCTAssertFalse(other.hasPendingMenuBarChanges)
+        restored.discardMenuBarChanges()
+        XCTAssertEqual(launch().pendingSelectionOrder, ["mail", "music"])
+    }
+
+    func testAutomaticDiscoveryDoesNotApplyNewChoicesInTheMiddleOfEditing() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["mail"]
+        preferences.knownNativeItems = ["mail", "music"]
+        let engine = StoreTestEngine(items: [item("mail"), item("music")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        store.setSelected(try XCTUnwrap(store.items.first { $0.id == "music" }), selected: true)
+        engine.items.append(item("new"))
+        store.refresh()
+        await waitUntil { store.items.count == 3 }
+        XCTAssertEqual(preferences.selectedNativeItems, ["mail"])
+        XCTAssertEqual(store.pendingSelectionOrder, ["mail", "music"])
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+    }
+
+    func testUserCanKeepNewItemsInTheMenuBarWhileHidingChosenItems() async {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        UserDefaults(suiteName: suite)!.set(false, forKey: "moveNewIconsToSecondRow")
+        preferences.selectedNativeItems = ["mail"]
+        preferences.knownNativeItems = ["mail"]
+        let engine = StoreTestEngine(items: [item("mail"), item("new")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.refresh()
+        await waitUntil { store.items.count == 2 }
+        XCTAssertEqual(store.selectedIDs, ["mail"])
+        XCTAssertTrue(store.layoutManagementEnabled)
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+    }
+
     func testOnlyConfirmedSecondRowOpensCountTowardTheGitHubInvitation() async throws {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
@@ -56,7 +431,7 @@ final class MenuBarItemStoreTests: XCTestCase {
             host.layoutSubtreeIfNeeded()
             return containsPopulatedTable(host)
         }
-        XCTAssertEqual(host.sizingOptions, [])
+        XCTAssertEqual(host.sizingOptions, [.minSize])
         XCTAssertEqual(window.frame.size, userFrame.size)
         window.setContentSize(window.contentMinSize)
         host.layoutSubtreeIfNeeded()
@@ -159,6 +534,7 @@ final class MenuBarItemStoreTests: XCTestCase {
         preferences.selectedNativeItems = ["first"]
         let engine = StoreTestEngine(items: [item("first")])
         let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.setScreenRecordingAllowed(true)
         store.updateInventory(engine.items)
         let first = try XCTUnwrap(store.items.first)
         var completedPreviews = 0
@@ -232,14 +608,21 @@ final class MenuBarItemStoreTests: XCTestCase {
         store.refresh()
         await waitUntil { store.groupHidden }
         XCTAssertEqual(engine.appliedSelections, [["saved"]])
+        XCTAssertFalse(store.offersHideAction)
+        XCTAssertEqual(store.hideActionTitle, "Reapply Layout")
+        engine.recoveryRequired?()
+        XCTAssertTrue(store.offersHideAction)
+        XCTAssertEqual(store.hideActionTitle, "Retry Hiding")
 
         store.revealOriginals()
+        XCTAssertNil(store.layoutOperationMessage)
         await waitUntil { !store.nativeOperationInProgress }
         XCTAssertFalse(store.groupHidden)
         XCTAssertTrue(store.canRetryHiding)
         store.retryHidingSelectedIcons()
         await waitUntil { store.groupHidden }
         XCTAssertEqual(engine.appliedSelections, [["saved"], [], ["saved"]])
+        XCTAssertFalse(store.offersHideAction)
         XCTAssertTrue(preferences.layoutManagementEnabled)
     }
 
@@ -471,12 +854,44 @@ final class MenuBarItemStoreTests: XCTestCase {
         XCTAssertTrue(engine.appliedSelections.isEmpty)
     }
 
+    func testGrantAndRevocationSwitchArtworkWithoutRestartingOrLosingDraftEdits() async throws {
+        let (preferences, suite) = makePreferences()
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        preferences.selectedNativeItems = ["selected"]
+        let engine = StoreTestEngine(items: [item("selected"), item("other")])
+        let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.updateInventory(engine.items)
+        let selected = try XCTUnwrap(store.overflowItems.first)
+        store.setSelected(try XCTUnwrap(store.items.first { $0.id == "other" }), selected: true)
+        await withCheckedContinuation { done in store.refreshImages { done.resume() } }
+        XCTAssertEqual(engine.captureCount, 0)
+        XCTAssertTrue(store.unavailablePreviewIDs.isEmpty)
+
+        engine.frames = [EngineCaptureFrame(windowID: try XCTUnwrap(selected.windowID), width: 1, height: 1,
+                                           bytesPerRow: 4, scale: 1, pixels: Data([0, 0, 0, 255]))]
+        store.setScreenRecordingAllowed(true)
+        await withCheckedContinuation { done in store.refreshImages { done.resume() } }
+        XCTAssertEqual(engine.captureCount, 1)
+        XCTAssertNotNil(selected.iconImage)
+        var completed = 0
+        store.refreshImages { completed += 1 }
+        store.setScreenRecordingAllowed(false)
+        await Task.yield()
+        XCTAssertEqual(completed, 1)
+        XCTAssertNil(selected.iconImage)
+        XCTAssertEqual(engine.captureCount, 1)
+        XCTAssertEqual(store.pendingSelectionOrder, ["selected", "other"])
+        XCTAssertEqual(store.selectedIDs, ["selected"])
+        XCTAssertTrue(engine.appliedSelections.isEmpty)
+    }
+
     func testMissingCaptureIsAssociatedWithTheUnavailableSelectedIcon() async {
         let (preferences, suite) = makePreferences()
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
         preferences.selectedNativeItems = ["selected"]
         let engine = StoreTestEngine(items: [item("selected"), item("visible")])
         let store = MenuBarItemStore(preferences: preferences, engine: engine, supportsHiding: true)
+        store.setScreenRecordingAllowed(true)
         store.refresh()
         await waitUntil { store.items.count == 2 }
 
@@ -561,12 +976,16 @@ final class MenuBarItemStoreTests: XCTestCase {
 
 @MainActor
 class StoreTestEngine: MenuBarEngine {
+    var waitingForMenuDismissal = false
+    var discoveryError: Error?
+    var applyError: Error?
     var items: [EngineItemRecord]
     private(set) var records: [EngineItemRecord] = []
     private(set) var appliedSelections: [[String]] = []
     private(set) var discoverCount = 0
     private(set) var applyCount = 0
     private(set) var captureCount = 0
+    var frames: [EngineCaptureFrame] = []
     private(set) var activationCount = 0
     var activationResult: MenuBarActivationResult = .activated
     private(set) var maximumConcurrentApplies = 0
@@ -582,6 +1001,7 @@ class StoreTestEngine: MenuBarEngine {
     init(items: [EngineItemRecord]) { self.items = items }
     func discover() async throws -> [EngineItemRecord] {
         discoverCount += 1
+        if let discoveryError { throw discoveryError }
         records = items
         return items
     }
@@ -593,11 +1013,12 @@ class StoreTestEngine: MenuBarEngine {
         if waitForCancel && applyCount == 1 { await withCheckedContinuation { applyContinuation = $0 } }
         activeApplies -= 1
         try Task.checkCancellation()
+        if let applyError { throw applyError }
         visibility?(hidden)
     }
     func capture(_ items: [EngineItemRecord]) async -> [EngineCaptureFrame] {
         captureCount += 1
-        return []
+        return frames
     }
     func activate(_ id: String, button: CGMouseButton) async -> MenuBarActivationResult {
         activationCount += 1

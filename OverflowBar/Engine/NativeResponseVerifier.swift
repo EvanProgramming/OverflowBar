@@ -12,6 +12,12 @@ struct NativeInterfaceLifecycle {
         self.interface = interface
     }
 
+    // Only an unobserved click with no displaced item is safe to supersede.
+    // Check current windows too, since a popover can appear between samples.
+    func canYield(to current: Set<UInt32>, moved: Bool) -> Bool {
+        !moved && interface == nil && current.isSubset(of: before)
+    }
+
     mutating func observe(_ current: Set<UInt32>) -> Bool {
         if let interface { return !current.contains(interface) }
         interface = current.subtracting(before).min()
@@ -40,8 +46,10 @@ enum NativeResponseVerifier {
 }
 
 enum NativeActivationPolicy {
-    static func usesAccessibilityPress(isElectron: Bool, supportsPress: Bool) -> Bool {
-        isElectron && supportsPress
+    static func usesAccessibilityPress(isElectron: Bool, supportsPress: Bool, hosted: Bool = false) -> Bool {
+        // The window of a hosted icon belongs to Control Center. Prefer the
+        // action on the source app's own uniquely resolved status item.
+        supportsPress && (hosted || isElectron)
     }
 
     static func shouldRestoreAfterMenu(verifiedHiddenLayout: Bool, moved: Bool) -> Bool {

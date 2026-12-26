@@ -121,10 +121,27 @@ final class ExtrasDiscovery {
         }
         return output
     }
-    func press(_ item: EngineItemRecord) -> Bool {
-        _ = discover(onlyPID: item.sourcePID)
-        guard let candidate = resolved[item.windowID], candidate.app.processIdentifier == item.sourcePID,
-              candidate.identifier == item.accessibilityIdentifier, candidate.press else { return false }
-        return AXUIElementPerformAction(candidate.element, kAXPressAction as CFString) == .success
+    enum PressResult { case sent, unsupported, unavailable }
+
+    static func pressResult(_ error: AXError) -> PressResult {
+        switch error {
+        // A menu can keep its owner's event loop busy until dismissal. Verify
+        // the response in the host instead of sending another click.
+        case .success, .cannotComplete: return .sent
+        case .actionUnsupported, .notImplemented: return .unsupported
+        default: return .unavailable
+        }
+    }
+
+    func press(_ item: EngineItemRecord) -> PressResult {
+        guard let pid = item.sourcePID, let id = item.persistentID, !item.isOwnControl else { return .unavailable }
+        let current = discover(onlyPID: pid).filter { $0.persistentID == id && $0.sourcePID == pid }
+        guard current.count == 1, let match = current.first, match.windowID == item.windowID,
+              match.ownerPID == item.ownerPID, let candidate = resolved[item.windowID],
+              candidate.app.processIdentifier == pid, candidate.identifier == item.accessibilityIdentifier else {
+            return .unavailable
+        }
+        guard candidate.press else { return .unsupported }
+        return Self.pressResult(AXUIElementPerformAction(candidate.element, kAXPressAction as CFString))
     }
 }

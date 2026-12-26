@@ -1,6 +1,29 @@
 import AppKit
 import SwiftUI
 
+struct PanelHoverState {
+    private(set) var isPreview = false
+    private var outsideSince: TimeInterval?
+
+    mutating func show(takingFocus: Bool) {
+        isPreview = !takingFocus
+        outsideSince = nil
+    }
+
+    mutating func shouldDismiss(enabled: Bool, pointerInside: Bool, now: TimeInterval) -> Bool {
+        guard isPreview else { return false }
+        guard enabled else { return true }
+        if pointerInside { outsideSince = nil; return false }
+        // A short diagonal trip from the menu bar to the row can cross empty space.
+        guard let outsideSince else { self.outsideSince = now; return false }
+        return now - outsideSince >= 0.3
+    }
+
+    func shouldCloseOnClick(visible: Bool, closing: Bool) -> Bool {
+        visible && !closing && !isPreview
+    }
+}
+
 @MainActor
 final class OverflowPanel: NSPanel {
     var onCancel: (() -> Void)?
@@ -27,6 +50,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
     private var screenObserver: NSObjectProtocol?
     private var previewTimer: Timer?
     private var closeWorkItem: DispatchWorkItem?
+    private var hover = PanelHoverState()
     private weak var anchorButton: NSStatusBarButton?
     private var measuredHeight: CGFloat?
     var onDismissRequested: (() -> Void)?
@@ -37,6 +61,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         self.store = store
         panel = OverflowPanel(contentRect: .init(x: 0, y: 0, width: 260, height: 48), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
+        store.onPreviewAccessChanged = { [weak self] in self?.updatePreviewTimer() }
         panel.title = "OverflowBar Panel"
         panel.setAccessibilityLabel("OverflowBar Panel")
         panel.level = .statusBar
@@ -94,7 +119,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            DispatchQueue.main.async {
+            Task { @MainActor [weak self] in
                 guard let self, self.panel.isVisible, let button = self.anchorButton else { return }
                 self.christmas.stop()
                 _ = self.positionPanel(relativeTo: button)
@@ -116,7 +141,27 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         store.overflowItems.first.map { .item($0.id) } ?? .layout
     }
 
-    func toggle(relativeTo button: NSStatusBarButton) { panel.isVisible ? close() : show(relativeTo: button) }
+    var isHoverPreview: Bool { hover.isPreview }
+
+    func updateHover(enabled: Bool, inMenuBar: Bool, at point: CGPoint) {
+        guard hover.isPreview else { return }
+        let inside = inMenuBar || panel.frame.insetBy(dx: -6, dy: -8).contains(point)
+        if hover.shouldDismiss(enabled: enabled, pointerInside: inside, now: ProcessInfo.processInfo.systemUptime) {
+            close()
+        }
+    }
+
+    func toggle(relativeTo button: NSStatusBarButton) {
+        if hover.shouldCloseOnClick(visible: panel.isVisible, closing: closeWorkItem != nil) { close() }
+        else { show(relativeTo: button) }
+    }
+
+    private func pinPreview() {
+        guard hover.isPreview else { return }
+        hover.show(takingFocus: true)
+        onVisibilityChanged?(true)
+    }
+
     func show(relativeTo button: NSStatusBarButton, takeKeyboardFocus: Bool = true,
               userInitiated: Bool = true, replayChristmas: Bool = false) {
         guard store.hasMenuBarAccess() else { return }
@@ -129,6 +174,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         closeWorkItem = nil
         guard !panel.isVisible || wasClosing else {
             if takeKeyboardFocus {
+                pinPreview()
                 panel.makeKey()
                 if let gift, replayChristmas || presentation.keyboardSelection == nil {
                     presentation.invitation = nil
@@ -149,6 +195,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         presentation.showsKeyboardFocus = takeKeyboardFocus && NSApp.currentEvent?.type == .keyDown
         presentation.keyboardSelection = takeKeyboardFocus ? firstControl : nil
         guard positionPanel(relativeTo: button) else { return }
+        hover.show(takingFocus: takeKeyboardFocus)
         presentation.isPresented = false
         panel.orderFrontRegardless()
         if takeKeyboardFocus { panel.makeKey() }
@@ -164,20 +211,19 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             } completion: {
                 self.panel.invalidateShadow()
             }
+            // Start work after presentation, even if another main-actor task
+            // ran between orderFront and this first visible frame.
+            Task { @MainActor [weak self] in
+                guard let self, self.presentation.isPresented else { return }
+                self.store.refreshIfWindowSetChanged(immediate: false)
+                await self.store.refreshPreviewAccess?()
+                self.updatePreviewTimer()
+            }
         }
-        // Discovery and icon capture may involve WindowServer or
-        // ScreenCaptureKit. Keep them behind the first visible frame so hover
-        // animation is never held up by a refresh.
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.presentation.isPresented else { return }
-            self.store.refreshIfWindowSetChanged(immediate: false)
-            self.store.refreshImages()
-        }
-        previewTimer?.invalidate()
-        previewTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in Task { @MainActor in self?.store.refreshImages() } }
         if let globalEventMonitor { NSEvent.removeMonitor(globalEventMonitor) }
-        globalEventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            DispatchQueue.main.async { self?.close() }
+        globalEventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self, !self.pointerOverControl, !NativeEventRelay.isRelayedClick(event.cgEvent) else { return }
+            self.close()
         }
         if let localEventMonitor { NSEvent.removeMonitor(localEventMonitor) }
         localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
@@ -185,11 +231,36 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
             if let self, event.window === self.panel,
                let content = self.panel.contentView,
                content.bounds.contains(content.convert(event.locationInWindow, from: nil)) {
+                self.pinPreview()
                 self.christmas.stop()
                 return event
             }
+            // The status button handles its own mouse-up, including a click
+            // that turns a passive preview into a keyboard-accessible panel.
+            if self?.pointerOverControl == true || NativeEventRelay.isRelayedClick(event.cgEvent) { return event }
             DispatchQueue.main.async { self?.close() }
             return event
+        }
+    }
+
+    private var pointerOverControl: Bool {
+        let frame = anchorButton?.overflowBarScreenFrame ?? store.nativeControlFrame("OverflowBarControlItem")
+        return frame?.contains(NSEvent.mouseLocation) == true
+    }
+
+    private func updatePreviewTimer() {
+        guard panel.isVisible, presentation.isPresented, store.livePreviewsEnabled else {
+            previewTimer?.invalidate()
+            previewTimer = nil
+            return
+        }
+        guard previewTimer == nil else { return }
+        store.refreshImages()
+        previewTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.presentation.isPresented else { return }
+                self.store.refreshImages()
+            }
         }
     }
 
@@ -225,9 +296,9 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
         store.activate(item, mouseButton: button) { [weak self] result in
             guard let self else { return }
             switch result {
-            case .activated, .itemChanged:
+            case .activated:
                 self.close()
-            case .awaitingManualInterface, .unobserved, .manualFallback, .unavailable:
+            case .itemChanged, .awaitingManualInterface, .unobserved, .manualFallback, .unavailable:
                 self.presentation.feedback = self.store.lastActivationError
                     ?? result.layoutMessage(groupHidden: self.store.groupHidden)
                     ?? "This icon couldn’t be opened. Check its original in the menu bar or edit your layout."
@@ -237,6 +308,7 @@ final class OverflowPanelController: NSObject, NSWindowDelegate {
 
     func close(cancelSession: Bool = true) {
         guard panel.isVisible, closeWorkItem == nil else { return }
+        hover = PanelHoverState()
         christmas.stop()
         previewTimer?.invalidate(); previewTimer = nil
         store.cancelPendingCapture()

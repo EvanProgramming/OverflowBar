@@ -82,7 +82,28 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
             replies.forEach { $0(data, error) }
         } }
     }
+    func preflightCapture(_ reply: @escaping (Bool) -> Void) {
+        reply(CaptureWorker.hasAccess)
+    }
+    // Only the signed parent can ask. Acknowledge dispatch before entering
+    // the system prompt, which can outlast the XPC timeout. Use the same queue
+    // as idle shutdown to keep this service alive until the prompt returns.
+    func requestCapturePermission(_ reply: @escaping (Bool) -> Void) {
+        guard #unavailable(macOS 27),
+              Bundle.main.bundleIdentifier == "com.overflowbar.mac26.v6.CaptureWorker" else {
+            reply(false)
+            return
+        }
+        settingsQueue.async {
+            reply(true)
+            _ = CGRequestScreenCaptureAccess()
+        }
+    }
     func capture(_ windowIDs: [NSNumber], reply: @escaping (Data?, String?) -> Void) {
+        guard !windowIDs.isEmpty, CaptureWorker.hasAccess else {
+            reply(try? JSONEncoder().encode([EngineCaptureFrame]()), nil)
+            return
+        }
         let requested = windowIDs.prefix(64).map(\.uint32Value)
         Task {
             let onscreen = await capturer.captureOnscreen(requested)
@@ -99,7 +120,11 @@ final class Worker: NSObject, NSXPCListenerDelegate, EngineWorkerProtocol, @unch
     func press(_ request: Data, reply: @escaping (Bool, String?) -> Void) {
         queue.async {
             guard let item = try? JSONDecoder().decode(EngineItemRecord.self, from: request) else { reply(false, "Invalid target"); return }
-            reply(self.discovery.press(item), nil)
+            switch self.discovery.press(item) {
+            case .sent: reply(true, nil)
+            case .unsupported: reply(false, nil)
+            case .unavailable: reply(false, "Status item unavailable")
+            }
         }
     }
     private func inventory(onlyPID: pid_t? = nil) -> [EngineItemRecord] {

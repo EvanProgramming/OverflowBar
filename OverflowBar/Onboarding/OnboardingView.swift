@@ -5,18 +5,17 @@ import SwiftUI
 final class OnboardingWindowController: NSWindowController {
     init(setup: OnboardingGate, usesAppHiding: Bool,
          onContinue: @escaping () -> Void, onClose: @escaping () -> Void) {
-        let size = NSSize(width: 536, height: usesAppHiding ? 392 : 470)
+        let size = NSSize(width: 536, height: 414)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                               styleMask: [.titled, .closable, .resizable],
                               backing: .buffered, defer: false)
         super.init(window: window)
         window.title = "OverflowBar Setup"
         window.isReleasedWhenClosed = false
-        window.contentMinSize = NSSize(width: 460, height: 370)
         let content = NSHostingView(rootView: OnboardingView(
             setup: setup, permissions: setup.permissions, usesAppHiding: usesAppHiding,
             onContinue: onContinue, onClose: onClose))
-        content.sizingOptions = []
+        content.sizingOptions = [.minSize]
         window.contentView = content
         window.center()
     }
@@ -32,58 +31,136 @@ struct OnboardingView: View {
     let onContinue: () -> Void
     let onClose: () -> Void
 
+    private var restoring: Bool { setup.mode == .restoreAccess }
+    private var reviewing: Bool { setup.mode == .review && permissions.accessibilityGranted }
+
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { bounds in
-                let reservedHeight: CGFloat = usesAppHiding ? 152 : 236
-                let demoHeight = min(176, max(96, bounds.size.height - reservedHeight))
-                let compact = demoHeight < 130
+                let showInstructions = restoring || permissions.accessibilityStatus == .waiting ||
+                    permissions.accessibilityStatus == .unavailable
+                let demoHeight = min(178, max(104, bounds.size.height - (showInstructions ? 202 : 178)))
                 ScrollView {
                     VStack(spacing: 0) {
                         MenuBarDemo()
                             .frame(height: demoHeight)
                         introduction
-                            .padding(.top, compact ? 10 : 22)
-                            .padding(.bottom, compact ? 10 : 20)
-                        PermissionRows(permissions: permissions, usesAppHiding: usesAppHiding)
-                            .padding(.horizontal, 30)
-                            .padding(.bottom, compact ? 8 : 18)
+                            .padding(.top, 20)
+                            .padding(.bottom, 18)
+                        access
+                            .frame(maxWidth: 480, alignment: .leading)
+                            .padding(.horizontal, 28)
+                            .padding(.bottom, 16)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
             Divider()
             HStack {
-                Button(setup.mode == .review && permissions.accessibilityGranted ? "Cancel" : "Quit OverflowBar",
-                       action: onClose)
+                if !reviewing {
+                    Button("Quit OverflowBar", action: onClose)
+                }
                 Spacer()
-                Button("Continue", action: onContinue)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!permissions.accessibilityGranted)
+                primaryButton
             }
             .controlSize(.large)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 22)
             .padding(.vertical, 14)
         }
+        .frame(minWidth: 470, minHeight: 370)
         .onAppear { permissions.refresh() }
+        .onDisappear { permissions.stopGuidance() }
+    }
+
+    @ViewBuilder private var primaryButton: some View {
+        switch setup.primaryAction {
+        case .repair:
+            PermissionRepairButton(permissions: permissions, permission: .accessibility, primary: true)
+        case .request:
+            actionButton("Allow Accessibility…") { permissions.request(.accessibility) }
+        case .settings:
+            actionButton("Open System Settings…") { permissions.openSettings(.accessibility) }
+        case .choose: actionButton(usesAppHiding ? "Choose Apps" : "Choose Icons", onContinue)
+        case .resume: actionButton("Resume OverflowBar", onContinue)
+        case .done: actionButton("Done", onContinue)
+        }
+    }
+
+    private func actionButton(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .keyboardShortcut(.defaultAction)
+            .disabled(permissions.repairing != nil)
     }
 
     private var introduction: some View {
         VStack(spacing: 6) {
-            Text(setup.mode == .restoreAccess ? "Restore Menu Bar Access" : "Welcome to OverflowBar")
+            Text(restoring ? "Restore menu bar access" : "A second row for your menu bar")
                 .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
-            if setup.mode == .restoreAccess {
-                Text(permissions.accessibilityGranted ? "You can use your saved layout again." :
-                    "Allow Accessibility again to use your saved layout.")
+            if restoring {
+                Text("Your saved layout will be ready when you resume.")
             } else {
                 let mark = Text(Image(nsImage: StatusBarController.controlMark(open: false))).baselineOffset(-3)
-                Text("Click \(mark) in the menu bar to open your second row of icons.")
-                    .accessibilityLabel("Click OverflowBar in the menu bar to open your second row of icons.")
+                Text("Click \(mark) to open the row. Right-click it to edit your layout.")
+                    .accessibilityLabel("Click OverflowBar to open the second row. Right-click it to edit your layout.")
             }
         }
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 24)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var access: some View {
+        HStack(spacing: 12) {
+            Image(systemName: permissions.accessibilityGranted ? "checkmark.circle.fill" : "accessibility")
+                .font(.system(size: 25))
+                .foregroundStyle(permissions.accessibilityGranted ? Color.green : Color.secondary)
+                .frame(width: 30)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(permissions.accessibilityGranted ? "Accessibility is on" : "Accessibility")
+                    .font(.headline)
+                Text(accessDescription)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if setup.primaryAction == .repair {
+                    Button("Open System Settings…") { permissions.openSettings(.accessibility) }
+                        .buttonStyle(.link)
+                        .disabled(permissions.repairing != nil)
+                } else if permissions.canOfferRepair(.accessibility),
+                          restoring || permissions.accessibilityStatus != .idle {
+                    HStack(spacing: 5) {
+                        if permissions.repairing == nil { Text("Already on?").foregroundStyle(.secondary) }
+                        PermissionRepairButton(permissions: permissions, permission: .accessibility)
+                    }
+                }
+            }
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var accessDescription: String {
+        if permissions.accessibilityGranted {
+            return restoring ? "You can use your saved layout again." : "OverflowBar can now arrange icons and open their menus."
+        }
+        if permissions.failedRepair == .accessibility {
+            return "macOS couldn’t reset access. Open System Settings to check the switch."
+        }
+        if setup.primaryAction == .repair {
+            return "macOS may still list an older version. Repair access to approve this copy."
+        }
+        if permissions.accessibilityStatus == .waiting && !GuidedPermission.accessibility.usesPicker {
+            return "Choose Open System Settings in the macOS alert, then turn on OverflowBar."
+        }
+        if permissions.accessibilityStatus != .idle || GuidedPermission.accessibility.usesPicker {
+            return "In System Settings, turn on OverflowBar under \(GuidedPermission.accessibility.paneName)."
+        }
+        return usesAppHiding ? "Allow OverflowBar to hide apps and open their menus." :
+            "Allow OverflowBar to move icons and open their menus."
     }
 }
 

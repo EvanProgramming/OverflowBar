@@ -38,6 +38,26 @@ private final class NativeTap {
 }
 
 @MainActor final class NativeEventRelay {
+    // Distinguish a click sent to an original item from a real outside click
+    // without suppressing user input while the app waits for a menu.
+    private static let clickTag = Int64.random(in: 1...Int64(Int32.max))
+    static func isRelayedClick(_ event: CGEvent?) -> Bool {
+        guard let event, event.type == .leftMouseDown || event.type == .rightMouseDown else { return false }
+        return event.getIntegerValueField(.eventSourceUserData) >> 32 == clickTag
+    }
+
+    static func deliverClick(button: CGMouseButton, send: (CGEventType) async throws -> Void,
+                             emergencyRelease: () -> Void) async throws {
+        try Task.checkCancellation()
+        do {
+            try await send(button == .right ? .rightMouseDown : .leftMouseDown)
+            try await send(button == .right ? .rightMouseUp : .leftMouseUp)
+        } catch {
+            emergencyRelease()
+            throw error
+        }
+    }
+
     private var taps: [NativeTap] = []
     private var continuation: CheckedContinuation<Void, Error>?
     private var timeout: DispatchWorkItem?
@@ -56,7 +76,8 @@ private final class NativeTap {
         }
         source.localEventsSuppressionInterval = 0
         event.flags = command ? .maskCommand : []
-        event.setIntegerValueField(.eventSourceUserData, value: Int64.random(in: 1...Int64.max))
+        let token = moving ? Int64.random(in: 1...Int64.max) : (clickTag << 32) | Int64.random(in: 1...Int64(UInt32.max))
+        event.setIntegerValueField(.eventSourceUserData, value: token)
         event.setIntegerValueField(.eventTargetUnixProcessID, value: Int64(pid))
         let isDown = type == .leftMouseDown || type == .rightMouseDown
         event.setIntegerValueField(.mouseEventClickState, value: !moving && isDown ? 1 : 0)

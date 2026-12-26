@@ -6,6 +6,17 @@ Run macOS XCTest, Debug and universal Release builds, `scripts/check-native-engi
 
 Helper tests must demonstrate authenticated ad-hoc discovery, rejection of mismatched code, nonempty live native-window enumeration, separate capture service embedding and exactly-once completion. Policy tests cover ambiguous/cross-row matches, layout minimization, shared deadlines, payload/scale validation, migration and native-response observation. Imported circuit-breaker tests preserve upstream thresholds.
 
+## Community build updates
+
+Use two ad hoc builds with different code hashes. Replace the app in Applications, keeping the same bundle ID and user account. Test in a disposable account if you need to change privacy settings.
+
+1. On the first build, allow Accessibility and live previews on a supported Mac. Apply a layout, then make one more edit and close the editor without applying it.
+2. Quit and replace the app. Confirm that setup stays out of the way when access still works. If macOS remembers only the earlier copy, cancel **Repair Access** once. Check that the saved choices and the other permission are intact. Confirm the repair, approve the switch in System Settings, and choose **Resume OverflowBar**. The saved layout should return with the last edit still pending.
+3. Before granting Screen Recording to the new copy, open the second row and check that the icons are usable. On macOS 15 and 26, open **Settings → Permissions** and approve live previews. If macOS offers **Later**, choose it and verify that live status changes appear in the row with the same OverflowBar process ID. Switching previews off should immediately remove the captured images.
+4. On a separate pass, choose **Quit & Reopen** if offered. Check that Permissions opens again and the draft survives. On macOS 27, verify app artwork and the appropriate [system permission flow](PERMISSIONS.md) instead.
+5. Open a menu from the second row and leave it open through a refresh. The menu should remain usable until dismissed. Check that the originals hide again, and that **Restore Originals** keeps them visible until **Hide Originals** is chosen.
+6. Try an icon that gives no visible response. Check that the original is reachable and another icon can open immediately if the first one stayed in place. If a delayed menu appears, verify that OverflowBar waits for it to close.
+
 ## Physical GUI matrix on macOS 15, 26, and 27
 
 - Select actual native fixture and third-party icons; confirm originals disappear while protected system controls remain visible.

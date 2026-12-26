@@ -29,7 +29,7 @@ See [Homebrew](HOMEBREW.md) for trust prompts and upgrades. Homebrew does not gr
 
 ## Update or roll back
 
-Existing users can check for updates in the app. Sparkle verifies the signed update and asks before installation. Updates preserve the app identity and preferences. An ad-hoc-signed replacement can require permission reauthorization; see [After replacing a local build](PERMISSIONS.md#after-replacing-a-local-build).
+Choose **Check for Updates…** in Settings. Sparkle verifies the update and asks before installation. The bundle identifier and your preferences stay the same, but the community build’s ad hoc signature changes. If macOS asks for approval again, follow [After replacing a local build](PERMISSIONS.md#after-replacing-a-local-build).
 
 Sparkle does not downgrade. If you need to roll back, manually install the previous stable [v1.5.1 release](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.5.1).
 

@@ -222,6 +222,30 @@ final class StatusItemClickTests: XCTestCase {
 }
 
 final class MenuBarHoverRevealStateTests: XCTestCase {
+    func testHoverGivesTimeToReachTheRowAndDismissesWhenLeavingIt() {
+        var state = PanelHoverState()
+        state.show(takingFocus: false)
+        XCTAssertTrue(state.isPreview)
+        XCTAssertFalse(state.shouldDismiss(enabled: true, pointerInside: false, now: 0))
+        XCTAssertFalse(state.shouldDismiss(enabled: true, pointerInside: false, now: 0.15))
+        XCTAssertFalse(state.shouldDismiss(enabled: true, pointerInside: true, now: 0.18))
+        XCTAssertFalse(state.shouldDismiss(enabled: true, pointerInside: false, now: 1))
+        XCTAssertTrue(state.shouldDismiss(enabled: true, pointerInside: false, now: 1.4))
+        XCTAssertTrue(state.shouldDismiss(enabled: false, pointerInside: true, now: 2))
+    }
+
+    func testClickPinsAHoverPreviewAndASecondClickDismissesIt() {
+        var state = PanelHoverState()
+        state.show(takingFocus: false)
+        XCTAssertFalse(state.shouldCloseOnClick(visible: true, closing: false))
+        state.show(takingFocus: true)
+        XCTAssertFalse(state.shouldDismiss(enabled: true, pointerInside: false, now: 1))
+        XCTAssertFalse(state.shouldDismiss(enabled: false, pointerInside: false, now: 3))
+        XCTAssertTrue(state.shouldCloseOnClick(visible: true, closing: false))
+        XCTAssertFalse(state.shouldCloseOnClick(visible: true, closing: true))
+        XCTAssertFalse(state.shouldCloseOnClick(visible: false, closing: false))
+    }
+
     func testFirstMenuBarEntryRevealsOnlyOnceDuringRepeatedMovement() {
         var state = MenuBarHoverRevealState()
 

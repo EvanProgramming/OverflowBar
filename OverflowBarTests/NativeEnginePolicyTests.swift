@@ -2,6 +2,49 @@ import XCTest
 @testable import OverflowBar
 
 final class NativeEnginePolicyTests: XCTestCase {
+    func testConsecutiveMovesUseOurDividerInsteadOfAnAnimatingThirdPartyIcon() {
+        let current = ["existing", "divider", "fixed", "first", "second", "visible", "third", "arrow"]
+        let desired = NativeLayoutPolicy.desiredOrder(
+            current: current, selected: ["existing", "third", "second", "first"], divider: "divider"
+        )
+        let moves = NativeLayoutPolicy.moves(current: current, desired: desired)
+        XCTAssertEqual(moves.map(\.item), ["first", "second", "third"])
+        XCTAssertTrue(moves.allSatisfy { $0.target == "divider" && $0.left })
+        var actual = current
+        for move in moves {
+            actual.removeAll { $0 == move.item }
+            actual.insert(move.item, at: actual.firstIndex(of: move.target)!)
+        }
+        XCTAssertEqual(actual, desired)
+    }
+
+    func testEverySmallSelectionPreservesBothGroupsAndOnlyMovesIncomingIcons() throws {
+        let icons = ["a", "b", "c", "d", "e", "f"]
+        for mask in 0..<(1 << icons.count) {
+            let selected = icons.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element)
+            let visible = icons.filter { !selected.contains($0) }
+            let saved = Array(selected.reversed()) + ["offline"]
+            let expected = selected + ["divider"] + visible + ["arrow"]
+            // After the engine repairs its divider, the icons already on the
+            // hidden side can be any selected prefix of the current row.
+            for count in 0...icons.prefix(while: selected.contains).count {
+                var row = icons + ["arrow"]
+                row.insert("divider", at: count)
+                let desired = NativeLayoutPolicy.desiredOrder(current: row, selected: saved, divider: "divider")
+                XCTAssertEqual(desired, expected)
+                let moves = NativeLayoutPolicy.moves(current: row, desired: desired)
+                XCTAssertEqual(moves.map(\.item), Array(selected.dropFirst(count)))
+                for move in moves {
+                    row.removeAll { $0 == move.item }
+                    let target = try XCTUnwrap(row.firstIndex(of: move.target))
+                    row.insert(move.item, at: move.left ? target : target + 1)
+                }
+                XCTAssertEqual(row, expected)
+                XCTAssertTrue(NativeLayoutPolicy.moves(current: row, desired: desired).isEmpty)
+            }
+        }
+    }
+
     func testCheckboxSelectionOrderDoesNotReorderAnAlreadyHiddenGroup() {
         let current = ["toggle", "vanishing", "popover", "menu", "divider", "arrow"]
         let desired = NativeLayoutPolicy.desiredOrder(current: current, selected: ["vanishing", "toggle", "popover", "menu"], divider: "divider")

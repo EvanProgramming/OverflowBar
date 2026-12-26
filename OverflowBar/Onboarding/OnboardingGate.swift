@@ -4,6 +4,19 @@ import Combine
 @MainActor
 final class OnboardingGate: ObservableObject {
     enum Mode { case introduction, restoreAccess, review }
+    enum Action { case request, repair, settings, choose, resume, done }
+    var primaryAction: Action {
+        guard permissions.accessibilityGranted else {
+            if mode == .restoreAccess, permissions.suggestsRepair(.accessibility) { return .repair }
+            return permissions.accessibilityStatus == .idle && !GuidedPermission.accessibility.usesPicker
+                ? .request : .settings
+        }
+        switch mode {
+        case .review: return .done
+        case .restoreAccess: return .resume
+        default: return .choose
+        }
+    }
 
     private let preferences: PreferencesStore
     let permissions: PermissionManager
@@ -14,8 +27,7 @@ final class OnboardingGate: ObservableObject {
         self.permissions = permissions
     }
 
-    /// Require an explicit Continue after access returns, even if an older build
-    /// marked setup complete without ever requesting access.
+    /// Require confirmation before moving icons after access returns.
     func canUseMenuBar() -> Bool {
         guard mode == nil || mode == .review else { return false }
         if !preferences.hasCompletedOnboarding {
@@ -32,6 +44,7 @@ final class OnboardingGate: ObservableObject {
 
     func finish() -> Bool {
         guard mode != nil, permissions.verifyAccessibility() else { return false }
+        if mode == .introduction { preferences.setInitialPlacementPreference() }
         preferences.hasCompletedOnboarding = true
         mode = nil
         return true

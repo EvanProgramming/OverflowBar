@@ -64,7 +64,7 @@ The community build is ad-hoc signed and hasn’t been notarized. If macOS block
 
 Your sync app runs all day. How often do you click its icon?
 
-1. Click the sample menu bar in [OverflowBar Setup](docs/USAGE.md#first-launch). Enable **Accessibility** so OverflowBar can move icons and open their menus, then click **Continue**.
+1. Try the sample menu bar in [OverflowBar Setup](docs/USAGE.md#first-launch). Allow **Accessibility** so OverflowBar can move icons and open their menus, then open the layout editor.
 2. In **Menu Bar Layout**, drag the sync icon to **Second Row** or tick its checkbox. Click **Apply** to hide the original.
 3. Next time you want to pause a transfer, click the OverflowBar symbol <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> in your menu bar, then the sync icon. You’ll see the same menu you always use.
 

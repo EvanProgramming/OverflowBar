@@ -114,7 +114,7 @@ struct OverflowPanelLayout: Equatable {
         !itemWidths.isEmpty && naturalWidth > width + 0.5
     }
 
-    func scrollbarHeight(at width: CGFloat) -> CGFloat {
+    @MainActor func scrollbarHeight(at width: CGFloat) -> CGFloat {
         guard scrolls(at: width), NSScroller.preferredScrollerStyle == .legacy else { return 0 }
         return NSScroller.scrollerWidth(for: .small, scrollerStyle: .legacy)
     }

@@ -8,12 +8,16 @@ enum MenuBarActivationResult: Equatable {
     case manualFallback
     case unavailable
 
-    func layoutMessage(groupHidden: Bool) -> String? {
+    func layoutMessage(groupHidden: Bool, ownerName: String? = nil) -> String? {
         switch self {
         case .itemChanged:
             "This icon changed. Review its menu bar position before hiding it again."
         case .awaitingManualInterface:
-            "Open this icon from the menu bar. OverflowBar will put it back after its menu closes."
+            if let ownerName, !ownerName.isEmpty, ownerName.count <= 40, !ownerName.contains(where: \.isNewline) {
+                "Click the \(ownerName) icon in the menu bar. It returns to the row when you close the menu."
+            } else {
+                "Open this icon from the menu bar. OverflowBar will put it back after its menu closes."
+            }
         case .unobserved where !groupHidden, .manualFallback where !groupHidden:
             "Open this icon from the menu bar, then hide selected icons when you're ready."
         default:

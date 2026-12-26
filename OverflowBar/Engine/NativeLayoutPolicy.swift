@@ -8,6 +8,16 @@ enum NativeLayoutPolicy {
     static func isReadyToReapply(selected: Set<String>, resolved: Set<String>, hasDivider: Bool, hasArrow: Bool) -> Bool {
         hasDivider && hasArrow && !selected.isDisjoint(with: resolved)
     }
+    // During divider animation, the AX frame can lag its actual status window.
+    // Only recheck windows that are still present. Never reuse a stale identity
+    // for a click, capture, or move.
+    static func hasUnresolvedSelection(previous: [EngineItemRecord], current: [EngineItemRecord]) -> Bool {
+        current.contains { window in
+            window.persistentID == nil && window.windowID != 0 && previous.contains {
+                $0.windowID == window.windowID && $0.ownerPID == window.ownerPID
+            }
+        }
+    }
     static func placementIsVerified(items: [(id: String, frame: CGRect)], divider: CGRect, selected: Set<String>) -> Bool {
         items.allSatisfy { selected.contains($0.id) ? $0.frame.maxX <= divider.minX + 2 : $0.frame.minX >= divider.maxX - 2 }
     }
@@ -21,6 +31,13 @@ enum NativeLayoutPolicy {
     }
     static func moves(current: [String], desired: [String], divider: String = "divider") -> [Move] {
         guard let ci = current.firstIndex(of: divider), let di = desired.firstIndex(of: divider) else { return [] }
+        // Append each incoming icon to the hidden section in display order.
+        // The divider has a stable identity even while the preceding icon is
+        // still moving or its app has just changed its status.
+        if ci < di, current.prefix(ci).elementsEqual(desired.prefix(ci)),
+           desired == desiredOrder(current: current, selected: Array(desired.prefix(di)), divider: divider) {
+            return desired[ci..<di].map { Move(item: $0, target: divider, left: true) }
+        }
         let keep = longestCommonSubsequence(Array(current[..<ci]), Array(desired[..<di]))
             .union(longestCommonSubsequence(Array(current[(ci + 1)...]), Array(desired[(di + 1)...])))
             .union([divider])

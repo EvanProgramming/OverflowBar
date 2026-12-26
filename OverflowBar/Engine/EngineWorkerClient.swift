@@ -63,6 +63,19 @@ final class WorkerReplyGate<Value>: @unchecked Sendable {
         guard let data, let matches = try? JSONDecoder().decode([EngineItemRecord].self, from: data), matches.count == 1, let item = matches.first else { throw EngineError.unresolved }
         return item
     }
+    func preflightCapture() async -> Bool? {
+        let (result, _) = await request(capture: true) { proxy, reply in
+            proxy.preflightCapture { allowed in reply(Data([allowed ? 1 : 0]), nil) }
+        }
+        guard let value = result?.first else { return nil }
+        return value == 1
+    }
+    func requestCapturePermission() async -> Bool {
+        let (result, _) = await request(capture: true) { proxy, reply in
+            proxy.requestCapturePermission { sent in reply(Data([sent ? 1 : 0]), nil) }
+        }
+        return result?.first == 1
+    }
     func capture(_ ids: [UInt32]) async -> [EngineCaptureFrame] {
         for attempt in 0..<2 {
             let (data, _) = await request(capture: true) { $0.capture(ids.prefix(64).map { NSNumber(value: $0) }, reply: $1) }
@@ -113,11 +126,11 @@ enum EngineError: Error, LocalizedError {
     case helper(String), settingsSwitchUnavailable, unsupportedOS, unresolved, controlsUnavailable, permission, busy, moveFailed, deadline
     var errorDescription: String? {
         switch self {
-        case .helper(_): return "OverflowBar couldn't complete this menu bar task. Quit and reopen the app, then try again."
+        case .helper(_): return "OverflowBar couldn’t reach the menu bar. Try again in a moment."
         case .settingsSwitchUnavailable: return "The app’s Menu Bar switch couldn’t be verified. Open System Settings to Menu Bar and retry."
         case .unsupportedOS: return "Hiding icons isn't available on this version of macOS. Your icons remain visible."
         case .unresolved: return "OverflowBar couldn't identify this icon safely, so it was left visible."
-        case .controlsUnavailable: return "OverflowBar couldn't find its menu bar controls. Quit and reopen the app, then try again."
+        case .controlsUnavailable: return "OverflowBar couldn’t find its controls. Make room in the menu bar and try again."
         case .permission: return "Enable Accessibility to arrange or activate the selected icons."
         case .busy: return "A menu bar action is already running. Wait for it to finish or cancel it."
         case .moveFailed: return "macOS couldn't confirm that the icons moved. They remain available in the menu bar."

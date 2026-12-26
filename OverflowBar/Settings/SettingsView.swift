@@ -2,8 +2,8 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable {
     case general = "General"
-    case review = "Year in Review"
     case permissions = "Permissions"
+    case review = "Year in Review"
 
     var symbol: String {
         switch self {
@@ -41,6 +41,9 @@ private final class PreferenceTabs: NSTabViewController {
         guard let contentSize = pane.viewController?.preferredContentSize, contentSize.height > 0 else { return }
         var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize))
         frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        if let visible = window.screen?.visibleFrame {
+            frame = LayoutWindowController.fitting(frame, in: visible, defaultHeight: frame.height)
+        }
         window.setFrame(frame, display: true)
     }
 }
@@ -50,7 +53,8 @@ final class SettingsWindowController: NSWindowController {
     private let tabs = PreferenceTabs()
 
     init(store: MenuBarItemStore, permissions: PermissionManager,
-         showOnboarding: @escaping () -> Void, checkForUpdates: @escaping () -> Void) {
+         showOnboarding: @escaping () -> Void, showReview: @escaping () -> Void,
+         checkForUpdates: @escaping () -> Void) {
         let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 480, height: 210),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init(window: window)
@@ -60,14 +64,14 @@ final class SettingsWindowController: NSWindowController {
             switch section {
             case .general:
                 content = NSHostingController(rootView: GeneralSettingsView(
-                    showOnboarding: showOnboarding, checkForUpdates: checkForUpdates))
-                content.preferredContentSize = NSSize(width: 480, height: 264)
+                    usesAppHiding: store.usesAppHiding, showOnboarding: showOnboarding, checkForUpdates: checkForUpdates))
+                content.preferredContentSize = NSSize(width: 508, height: store.usesAppHiding ? 268 : 326)
             case .review:
-                content = NSHostingController(rootView: ReviewSettingsView(usage: store.usage))
-                content.preferredContentSize = NSSize(width: 480, height: 250)
+                content = NSHostingController(rootView: ReviewSettingsView(usage: store.usage, showReview: showReview))
+                content.preferredContentSize = NSSize(width: 508, height: 190)
             case .permissions:
                 content = NSHostingController(rootView: PermissionsSettingsView(permissions: permissions, store: store))
-                content.preferredContentSize = NSSize(width: 480, height: store.usesAppHiding ? 155 : 226)
+                content.preferredContentSize = NSSize(width: 508, height: store.usesAppHiding ? 96 : 228)
             }
             let tab = NSTabViewItem(viewController: content)
             tab.label = section.rawValue
@@ -93,52 +97,61 @@ private struct GeneralSettingsView: View {
     @StateObject private var login = LaunchAtLoginManager()
     @AppStorage(OverflowPanelControl.showToolsKey) private var showTools = false
     @AppStorage("hoverRevealEnabled") private var hoverRevealEnabled = false
+    @AppStorage(PreferencesStore.moveNewIconsKey) private var movesNewIcons = true
+    let usesAppHiding: Bool
     let showOnboarding: () -> Void
     let checkForUpdates: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Toggle(isOn: Binding(get: { login.isEnabled }, set: login.setEnabled)) {
-                        Text("Open OverflowBar at login")
-                            .frame(maxWidth: .infinity, alignment: .leading)
+            Form {
+                Section {
+                    if login.needsApproval {
+                        LabeledContent {
+                            Button("Open Login Items…", action: login.openSettings)
+                        } label: {
+                            Text("Open at login")
+                            Text("Allow OverflowBar in System Settings.")
+                        }
+                    } else {
+                        Toggle("Open at login", isOn: Binding(get: { login.isEnabled }, set: { login.setEnabled($0) }))
+                        if let message = login.errorMessage {
+                            LabeledContent {
+                                Button("Open Login Items…", action: login.openSettings)
+                            } label: { Text(message).font(.callout) }
+                        }
                     }
-                    if let error = login.errorMessage { Text(error).font(.callout) }
-                    Divider()
+                }
+                Section("Second Row") {
                     Toggle(isOn: $hoverRevealEnabled) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Show the second row on hover")
-                            Text("Move the pointer into the menu bar to open the row.")
-                                .font(.callout)
-                                .foregroundStyle(.primary.opacity(0.8))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Open on hover")
+                        Text("Move the pointer to the menu bar to show the row.")
                     }
-                    Divider()
+                    .accessibilityLabel("Open on hover")
+                    .accessibilityHint("Move the pointer to the menu bar to show the row.")
                     Toggle(isOn: $showTools) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Show Edit Layout and Settings in the second row")
-                            Text("You can also right-click OverflowBar in the menu bar.")
-                                .font(.callout)
-                                .foregroundStyle(.primary.opacity(0.8))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Show Edit Layout and Settings")
+                        Text("You can also right-click OverflowBar in the menu bar.")
                     }
                     .accessibilityLabel("Show Edit Layout and Settings in the second row")
-                    .accessibilityHint("You can also right-click OverflowBar in the menu bar.")
+                    if !usesAppHiding {
+                        Toggle(isOn: $movesNewIcons) {
+                            Text("Move new icons to the second row")
+                            Text("When off, new icons stay in the menu bar.")
+                        }
+                        .accessibilityLabel("Move new icons to the second row")
+                    }
                 }
-                .toggleStyle(.switch)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 18)
             }
+            .formStyle(.grouped)
+            .toggleStyle(.switch)
             .scrollBounceBehavior(.basedOnSize)
             HStack {
-                Button("Run Setup Again…", action: showOnboarding)
+                Button("Show Setup…", action: showOnboarding)
                 Spacer()
                 Button("Check for Updates…", action: checkForUpdates)
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 20)
             .padding(.bottom, 18)
         }
         .onAppear { login.refresh() }
@@ -148,133 +161,141 @@ private struct GeneralSettingsView: View {
 
 private struct ReviewSettingsView: View {
     @ObservedObject var usage: UsageStore
+    let showReview: () -> Void
+    @State private var today = Date()
     @State private var confirmingClear = false
+    @State private var confirmingFavorites = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("From December 20 through January 31, right-click OverflowBar to see your year in review. Your statistics stay on this Mac.")
-            Divider()
-            Toggle("Include favorite apps", isOn: $usage.countFavorites)
-                .toggleStyle(.switch)
-            Text("Count second-row opens for each app. Turning this off erases app counts and keeps your overall highlights.")
-                .font(.callout).foregroundStyle(.secondary)
-            Divider()
-            Button("Clear Statistics…") { confirmingClear = true }
-                .disabled(usage.years.isEmpty)
-                .alert("Clear all recap statistics?", isPresented: $confirmingClear) {
-                    Button("Cancel", role: .cancel) {}
-                    Button("Clear Statistics", role: .destructive) { usage.clearStatistics() }
-                } message: {
-                    Text("This deletes all saved highlights and favorite apps on this Mac. Counting starts again with your next icon open.")
+        let availableYear = usage.availableRecapYear(on: today)
+        Form {
+            Section {
+                if let availableYear {
+                    LabeledContent("Your \(String(availableYear)) highlights") {
+                        Button("View Recap", action: showReview)
+                    }
                 }
+                Toggle(isOn: Binding(get: { usage.countFavorites }, set: { enabled in
+                    if !enabled && usage.years.values.contains(where: { !$0.rankedApps.isEmpty }) {
+                        confirmingFavorites = true
+                    } else { usage.countFavorites = enabled }
+                })) {
+                    Text("Include favorite apps")
+                    Text("Count how often you open each app from the second row.")
+                }
+                .toggleStyle(.switch)
+                .accessibilityLabel("Include favorite apps")
+                .accessibilityHint("Count how often you open each app from the second row.")
+                .alert("Remove favorite apps?", isPresented: $confirmingFavorites) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Turn Off and Remove Counts", role: .destructive) { usage.countFavorites = false }
+                } message: {
+                    Text("This removes saved counts for each app. Your overall totals will stay on this Mac.")
+                }
+                LabeledContent {
+                    Button("Clear Statistics…") { confirmingClear = true }
+                        .disabled(usage.years.isEmpty)
+                        .alert("Clear all statistics?", isPresented: $confirmingClear) {
+                            Button("Cancel", role: .cancel) {}
+                            Button("Clear Statistics", role: .destructive) { usage.clearStatistics() }
+                        } message: {
+                            Text("This deletes all saved highlights and favorites on this Mac. Counting starts again the next time you open an icon.")
+                        }
+                } label: {
+                    Text("Statistics")
+                    Text("Your activity stays on this Mac.")
+                }
+            } footer: {
+                if availableYear == nil {
+                    Text("Your recap is available from December 20 to January 31 if you opened an icon from the second row that year.")
+                }
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(24)
+        .formStyle(.grouped)
+        .scrollBounceBehavior(.basedOnSize)
+        .onAppear { today = Date() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in today = Date() }
     }
 }
 
 private struct PermissionsSettingsView: View {
     @ObservedObject var permissions: PermissionManager
-    let store: MenuBarItemStore
+    @ObservedObject var store: MenuBarItemStore
 
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            ScrollView {
-                PermissionRows(permissions: permissions, usesAppHiding: store.usesAppHiding)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 18)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            Button("Refresh Status", action: permissions.refresh)
-                .padding(.horizontal, 22)
-                .padding(.bottom, 18)
+    private var previewNote: String {
+        if permissions.screenRecordingGranted {
+            return "With previews on, OverflowBar captures only the selected icons while the second row is open."
         }
-        .onAppear { permissions.refresh() }
+        if permissions.hasRequestedScreenRecording {
+            return "Choose Open System Settings in the macOS alert, then turn on OverflowBar. If asked to quit, choose Later."
+        }
+        return "Live previews need Screen Recording. You can arrange and open icons without it."
     }
-}
-
-struct PermissionRows: View {
-    @ObservedObject var permissions: PermissionManager
-    let usesAppHiding: Bool
-    @State private var showingRecovery = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            permission("Accessibility", symbol: "accessibility",
-                       description: accessDescription, granted: permissions.accessibilityGranted) {
-                VStack(spacing: 4) {
-                    Button(permissions.accessibilityStatus == .idle ? "Enable…" : "Open Settings…") {
-                        permissions.request(.accessibility)
+        Form {
+            Section {
+                LabeledContent {
+                    if permissions.accessibilityGranted {
+                        Label("Allowed", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.primary, .green)
+                            .accessibilityLabel("Accessibility allowed")
+                    } else {
+                        Button("Open Settings…") { permissions.openSettings(.accessibility) }
                     }
-                    .accessibilityLabel("Open \(GuidedPermission.accessibility.paneName) in System Settings…")
-                    if permissions.accessibilityStatus != .idle {
-                        Button("Already enabled?") { showingRecovery = true }
-                            .font(.callout)
-                            .buttonStyle(.link)
-                            .popover(isPresented: $showingRecovery) {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Text("If you replaced OverflowBar, remove its old entry in System Settings. Add this copy, then quit and reopen the app.")
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Button("Show This Copy in Finder", action: permissions.revealCurrentApplication)
+                } label: {
+                    Text("Accessibility")
+                    Text(store.usesAppHiding ? "Hide apps and open their menus." : "Move icons and open their menus.")
+                }
+            }
+            if !store.usesAppHiding {
+                Section {
+                    if permissions.screenRecordingGranted {
+                        Toggle(isOn: $store.prefersLivePreviews) {
+                            Text("Live icon previews")
+                            Text("Show status changes, like a download in progress.")
+                        }
+                        .toggleStyle(.switch)
+                        .accessibilityLabel("Live icon previews")
+                        .accessibilityHint("Show status changes, like a download in progress.")
+                    } else {
+                        LabeledContent {
+                            if permissions.suggestsRepair(.screenRecording) {
+                                PermissionRepairButton(permissions: permissions, permission: .screenRecording)
+                            } else {
+                                Button(permissions.hasRequestedScreenRecording ? "Open Settings…" : "Allow…") {
+                                    permissions.request(.screenRecording)
                                 }
-                                .padding()
-                                .frame(width: 286)
+                                .accessibilityLabel(permissions.hasRequestedScreenRecording ? "Open Screen Recording Settings" : "Allow Screen Recording")
+                                .disabled(permissions.repairing != nil)
                             }
+                        } label: {
+                            Text("Live icon previews")
+                            Text(permissions.suggestsRepair(.screenRecording) ?
+                                 "Screen Recording worked in an earlier version. Approve this copy to see live previews again." :
+                                 "See status changes, like a download in progress.")
+                        }
+                        if permissions.suggestsRepair(.screenRecording) {
+                            Button("Open System Settings…") { permissions.openSettings(.screenRecording) }
+                                .disabled(permissions.repairing != nil)
+                        } else if permissions.canOfferRepair(.screenRecording),
+                                  permissions.hasRequestedScreenRecording || permissions.failedRepair == .screenRecording {
+                            HStack {
+                                Text(permissions.failedRepair == .screenRecording ?
+                                     "macOS couldn’t reset access." : "Already on after an update?")
+                                Spacer()
+                                PermissionRepairButton(permissions: permissions, permission: .screenRecording)
+                            }
+                        }
                     }
-                }
-            }
-            if !usesAppHiding {
-                Divider().padding(.leading, 40)
-                permission("Live Icon Previews", symbol: "macwindow",
-                           description: "Optional. Allow Screen Recording to see live updates such as sync progress.",
-                           granted: permissions.screenRecordingGranted) {
-                    Button(permissions.hasRequestedScreenRecording ? "Open Settings…" : "Enable…") {
-                        permissions.request(.screenRecording)
-                    }
-                    .accessibilityLabel("Open Screen Recording in System Settings…")
+                } footer: {
+                    Text(previewNote)
                 }
             }
         }
+        .formStyle(.grouped)
+        .scrollBounceBehavior(.basedOnSize)
+        .task { await permissions.refreshAfterActivation() }
         .onDisappear { permissions.stopGuidance() }
-    }
-
-    private func permission<Control: View>(_ title: String, symbol: String, description: String, granted: Bool,
-                                           @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 23))
-                .foregroundStyle(.primary.opacity(0.8))
-                .frame(width: 28)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
-                Text(description)
-                    .font(.callout)
-                    .foregroundStyle(.primary.opacity(0.8))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            if granted {
-                Label {
-                    Text("Enabled")
-                } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                }
-                .fixedSize()
-            } else {
-                control().fixedSize()
-            }
-        }
-    }
-
-    private var accessDescription: String {
-        switch permissions.accessibilityStatus {
-        case .idle, .enabled:
-            usesAppHiding ? "Required to hide apps in the menu bar and open their menus." :
-                            "Required to move menu bar icons and open their menus."
-        case .waiting, .unavailable:
-            "In System Settings, turn on OverflowBar under \(GuidedPermission.accessibility.paneName)."
-        }
     }
 }

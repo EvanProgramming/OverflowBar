@@ -1,14 +1,15 @@
 import AppKit
 import Carbon
+import Combine
 import ApplicationServices
 import OSLog
 import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    let store = MenuBarItemStore()
-    let permissions = PermissionManager()
-    private let preferences = PreferencesStore()
+    private lazy var preferences = PreferencesStore()
+    private(set) lazy var store = MenuBarItemStore(preferences: preferences)
+    private(set) lazy var permissions = PermissionManager(preferences: preferences)
     private lazy var setup = OnboardingGate(preferences: preferences, permissions: permissions)
     private var statusBarController: StatusBarController?
     private var layoutWindowController: LayoutWindowController?
@@ -16,14 +17,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var onboardingWindowController: OnboardingWindowController?
     private var returnToLayout = false
     private var returnToSettings = false
+    private var layoutWasKey = false
     private var updaterController: SPUStandardUpdaterController?
     private var closing = false
     private var activationObserver: NSObjectProtocol?
+    private var previewAccess: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Logger(subsystem: "com.overflowbar.app", category: "startup").info("Accessibility trusted: \(AXIsProcessTrusted(), privacy: .public)")
         let testing = NSClassFromString("XCTestCase") != nil || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        if !testing { updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil) }
         NSApp.setActivationPolicy(.accessory)
         // Hosted tests must not register controls under the installed app's autosave identities.
         if testing { return }
@@ -31,12 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.permissions.refresh()
                 if self.statusBarController != nil { _ = self.requireAccess() }
+                await self.permissions.refreshAfterActivation()
             }
         }
         let loginLaunch = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(keyAELaunchedAsLogInItem)) != nil
         let arguments = ProcessInfo.processInfo.arguments
+        let returnToPreviews = preferences.consumePreviewReturn() && !loginLaunch && !store.usesAppHiding
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             guard self.requireAccess() else { return }
@@ -45,6 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             else if arguments.contains("--show-onboarding") { self.showOnboarding() }
             else if arguments.contains("--show-panel") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.statusBarController?.showPanel(userInitiated: false) }
+            } else if returnToPreviews && !arguments.contains("--show-layout") {
+                self.showSettings(section: .permissions)
             } else if arguments.contains("--show-layout") || !loginLaunch {
                 self.showLayout()
             }
@@ -53,7 +58,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func startMenuBar() {
         guard statusBarController == nil else { return }
+        startUpdaterIfNeeded()
         store.hasMenuBarAccess = { [weak self] in self?.requireAccess() ?? false }
+        if !store.usesAppHiding {
+            store.refreshPreviewAccess = { [weak self] in await self?.permissions.refreshAfterActivation() }
+            previewAccess = permissions.$screenRecordingGranted.removeDuplicates().sink { [weak store] in
+                store?.setScreenRecordingAllowed($0)
+            }
+        }
         statusBarController = StatusBarController(store: store,
                                                  showLayout: { [weak self] in self?.showLayout() },
                                                  showSettings: { [weak self] in self?.showSettings() },
@@ -104,6 +116,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit OverflowBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
+        let editItem = NSMenuItem()
+        main.addItem(editItem)
+        editItem.submenu = LayoutWindowController.editCommands()
+
         let layoutItem = NSMenuItem()
         main.addItem(layoutItem)
         layoutItem.submenu = LayoutWindowController.menuBarCommands(usesAppHiding: store.usesAppHiding)
@@ -134,7 +150,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             settingsWindowController = SettingsWindowController(
                 store: store, permissions: permissions,
                 showOnboarding: { [weak self] in self?.showOnboarding() },
+                showReview: { [weak self] in self?.statusBarController?.showYearInReview() },
                 checkForUpdates: { [weak self] in self?.checkForUpdates() })
+            settingsWindowController?.window?.delegate = self
         }
         if let section { settingsWindowController?.select(section) }
         settingsWindowController?.showWindow(nil)
@@ -152,7 +170,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // Don't stack an automatic update prompt over first launch or recovery.
+    // An explicit Check for Updates is still available from the app menu.
+    private func startUpdaterIfNeeded() {
+        if updaterController == nil {
+            updaterController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        }
+    }
+
     @objc func checkForUpdates() {
+        startUpdaterIfNeeded()
         updaterController?.checkForUpdates(nil)
     }
 
@@ -163,6 +190,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             setup.review()
             returnToLayout = layoutWindowController?.window?.isVisible == true
             returnToSettings = settingsWindowController?.window?.isVisible == true
+            layoutWasKey = layoutWindowController?.window?.isKeyWindow == true
+            permissions.stopGuidance()
             settingsWindowController?.window?.orderOut(nil)
             layoutWindowController?.window?.orderOut(nil)
             let controller = OnboardingWindowController(
@@ -186,23 +215,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         onboardingWindowController?.close()
         NSApp.setActivationPolicy(.accessory)
         startMenuBar()
-        showLayout()
+        restoreWindows()
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === onboardingWindowController?.window else { return }
+        guard let window = notification.object as? NSWindow else { return }
+        if window === settingsWindowController?.window {
+            if !closing { preferences.cancelPreviewReturn() }
+            permissions.stopGuidance()
+            return
+        }
+        guard window === onboardingWindowController?.window else { return }
+        permissions.stopGuidance()
         onboardingWindowController = nil
         guard !closing, setup.mode != nil else { return }
         guard setup.cancelReview() else {
             NSApp.terminate(nil)
             return
         }
+        restoreWindows()
+    }
+
+    private func restoreWindows() {
+        if returnToSettings && layoutWasKey { showSettings() }
         if returnToLayout || !returnToSettings { showLayout() }
-        if returnToSettings { showSettings() }
+        if returnToSettings && !layoutWasKey { showSettings() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showLayout()
+        if settingsWindowController?.window?.isVisible == true && layoutWindowController?.window?.isVisible != true {
+            showSettings()
+        } else { showLayout() }
         return true
     }
 

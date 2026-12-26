@@ -56,14 +56,17 @@ final class StatusBarController: NSObject {
         store.onShowPanelRequested = { [weak self] in self?.showPanel() }
         store.onLayoutStateChanged = { [weak self] in self?.updateDivider() }
         panelController.onVisibilityChanged = { [weak self] visible in
-            self?.statusItem.button?.image = Self.controlMark(open: visible)
-            self?.statusItem.button?.setAccessibilityLabel(visible ? "Close OverflowBar" : "Open OverflowBar")
+            guard let self, let button = self.statusItem.button else { return }
+            button.image = Self.controlMark(open: visible)
+            let label = self.panelController.isHoverPreview ? "Keep OverflowBar Open" :
+                (visible ? "Close OverflowBar" : "Open OverflowBar")
+            button.setAccessibilityLabel(label)
         }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
-        ) { [weak self] _ in DispatchQueue.main.async {
+        ) { [weak self] _ in Task { @MainActor [weak self] in
             self?.compactDividerFrame = nil
             self?.updateDivider()
             self?.publishStatusItemWindowIDs()
@@ -71,7 +74,6 @@ final class StatusBarController: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self else { return }
             self.updateDivider()
-            if !self.store.usesAppHiding && !self.controlWindowsExist { self.recoverControls() }
             self.publishStatusItemWindowIDs()
         }
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
@@ -107,16 +109,6 @@ final class StatusBarController: NSObject {
 
     }
 
-    private var controlWindowsExist: Bool {
-        let rows = NativeWindowBridge.statusWindows()
-        return ["OverflowBarControlItem", "OverflowBarHiddenSection"].allSatisfy { name in
-            rows.contains { row in
-                guard row[kCGWindowName as String] as? String == name, let frame = NativeWindowBridge.bounds(row) else { return false }
-                return frame.width > 0 && frame.height > 0 && frame.height <= 40
-            }
-        }
-    }
-
     private func recoverControls() {
         // A missing host has no sane realized placement to preserve. Dispose it before clearing its autosave slot.
         NSStatusBar.system.removeStatusItem(statusItem)
@@ -138,7 +130,6 @@ final class StatusBarController: NSObject {
         dividerItem?.length = MenuBarGroupGeometry.compactDividerLength
         configureControlActions()
         compactDividerFrame = nil
-        store.cancelOperation()
         publishStatusItemWindowIDs()
     }
 
@@ -174,8 +165,11 @@ final class StatusBarController: NSObject {
         }
         add("Settings…", #selector(openSettingsFromMenu), key: ",")
         menu.addItem(.separator())
-        add("Restore Originals", #selector(restoreFromMenu),
-            enabled: !store.nativeOperationInProgress && (store.groupHidden || store.layoutManagementEnabled || store.hasPendingRestoration))
+        if !store.layoutManagementEnabled, !store.canRestoreOriginals, store.canRetryHiding {
+            add(store.hideActionTitle, #selector(hideFromMenu), enabled: store.offersHideAction)
+        } else {
+            add("Restore Originals", #selector(restoreFromMenu), enabled: store.canRestoreOriginals)
+        }
         menu.addItem(.separator())
         add("About OverflowBar", #selector(showAboutFromMenu))
         add("Quit OverflowBar", #selector(quitFromMenu), key: "q")
@@ -188,7 +182,7 @@ final class StatusBarController: NSObject {
         if let button = statusItem.button { panelController.show(relativeTo: button, replayChristmas: true) }
     }
 
-    @objc private func showYearInReview() {
+    @objc func showYearInReview() {
         let date = Date()
         guard let activity = store.usage.recap(on: date) else { return }
         reviewWindow?.close()
@@ -203,6 +197,7 @@ final class StatusBarController: NSObject {
     @objc private func showAboutFromMenu() { showAbout() }
     @objc private func openSettingsFromMenu() { showSettings() }
     @objc private func restoreFromMenu() { store.revealOriginals() }
+    @objc private func hideFromMenu() { store.retryHidingSelectedIcons() }
     @objc private func quitFromMenu() { NSApp.terminate(nil) }
 
     func showPanel(userInitiated: Bool = true) {
@@ -224,7 +219,11 @@ final class StatusBarController: NSObject {
         }
     }
 
-    @objc private func toggleGroup() { store.setLayoutManagementEnabled(!store.groupHidden) }
+    @objc private func toggleGroup() {
+        guard !store.nativeOperationInProgress else { return }
+        if store.selectedIDs.isEmpty { showLayout() }
+        else { store.setLayoutManagementEnabled(!store.groupHidden) }
+    }
 
     private func updateDivider() {
         guard !store.usesAppHiding else { return }
@@ -242,14 +241,20 @@ final class StatusBarController: NSObject {
     private func publishStatusItemWindowIDs() { store.refresh() }
 
     private func updateHoverReveal() {
+        let enabled = UserDefaults.standard.bool(forKey: "hoverRevealEnabled")
+        guard enabled || panelController.isHoverPreview else {
+            hoverRevealState = MenuBarHoverRevealState()
+            return
+        }
         let mouseLocation = NSEvent.mouseLocation
         let pointerInMenuBar = NSScreen.screens.contains { screen in
             screen.frame.contains(mouseLocation) && mouseLocation.y >= screen.frame.maxY - NSStatusBar.system.thickness - 2
         }
+        panelController.updateHover(enabled: enabled, inMenuBar: pointerInMenuBar, at: mouseLocation)
         guard hoverRevealState.shouldReveal(
-                enabled: UserDefaults.standard.bool(forKey: "hoverRevealEnabled"),
+                enabled: enabled,
                 pointerInMenuBar: pointerInMenuBar,
-                operationInProgress: store.nativeOperationInProgress
+                operationInProgress: store.nativeOperationInProgress || NSEvent.pressedMouseButtons != 0
               ),
               let button = statusItem.button else { return }
         panelController.show(relativeTo: button, takeKeyboardFocus: false)

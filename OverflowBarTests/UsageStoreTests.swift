@@ -81,6 +81,19 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertEqual(relaunched.invitation(on: date(12, 20, year: 2027)), .recap(2027))
     }
 
+    func testCheckingAvailabilityForSettingsPreservesActivityAndInvitations() {
+        let usage = UsageStore(defaults: defaults)
+        let endOfYear = date(12, 20)
+        XCTAssertNil(usage.availableRecapYear(on: endOfYear))
+        usage.recordOpen(on: endOfYear)
+        XCTAssertEqual(usage.availableRecapYear(on: endOfYear), 2026)
+        XCTAssertEqual(usage.availableRecapYear(on: date(1, 31, year: 2027)), 2026)
+        XCTAssertNil(usage.availableRecapYear(on: date(2, 1, year: 2027)))
+        XCTAssertEqual(usage.invitation(on: endOfYear), .recap(2026))
+        usage.clearStatistics()
+        XCTAssertNil(usage.availableRecapYear(on: endOfYear))
+    }
+
     func testRecapWindowAndYearIsolation() throws {
         let usage = UsageStore(defaults: defaults)
         let dec20 = date(12, 20)

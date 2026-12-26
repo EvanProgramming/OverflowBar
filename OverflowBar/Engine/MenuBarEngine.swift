@@ -7,6 +7,7 @@ import OSLog
 
 @MainActor protocol MenuBarEngine: AnyObject {
     var records: [EngineItemRecord] { get }
+    var waitingForMenuDismissal: Bool { get }
     var visibility: ((Bool) -> Void)? { get set }
     var message: ((String) -> Void)? { get set }
     var progress: ((String?) -> Void)? { get set }
@@ -25,7 +26,15 @@ import OSLog
     private let breaker = MoveCircuitBreaker()
     private var operating = false
     private var operationGeneration = 0
-    private var restorations: [String: Task<Void, Never>] = [:]
+    private struct MenuRestoration {
+        var lifecycle: NativeInterfaceLifecycle
+        let pids: Set<Int32>
+        let frame: CGRect
+        let moved: Bool
+        var task: Task<Void, Never>?
+    }
+    private var restoration: MenuRestoration?
+    var waitingForMenuDismissal: Bool { restoration != nil }
     private var verifiedHiddenLayout = false
     var visibility: ((Bool) -> Void)?
     var message: ((String) -> Void)?
@@ -33,7 +42,9 @@ import OSLog
     var recoveryRequired: (() -> Void)?
     private var revealed = true
     func cancel() {
-        operationGeneration += 1; relay.cancel(); worker.cancel(); restorations.values.forEach { $0.cancel() }; restorations.removeAll()
+        operationGeneration += 1; relay.cancel(); worker.cancel()
+        restoration?.task?.cancel()
+        restoration = nil
         visibility?(false); revealed = true; verifiedHiddenLayout = false
     }
     func discover() async throws -> [EngineItemRecord] {
@@ -144,10 +155,18 @@ import OSLog
         defer { operating = false; progress?(nil) }
         visibility?(false); revealed = true
         if !hidden { return }
-        guard restorations.isEmpty else { throw EngineError.busy }
+        guard restoration == nil else { throw EngineError.busy }
         guard AXIsProcessTrusted() else { throw EngineError.permission }
+        let previousSelection = records.filter { selected.contains($0.id) && $0.persistentID != nil }
         try await Task.sleep(for: .milliseconds(150))
         _ = try await discover()
+        if NativeLayoutPolicy.hasUnresolvedSelection(previous: previousSelection, current: records) {
+            try await Task.sleep(for: .milliseconds(500))
+            _ = try await discover()
+            guard !NativeLayoutPolicy.hasUnresolvedSelection(previous: previousSelection, current: records) else {
+                throw EngineError.unresolved
+            }
+        }
         guard let divider = own("OverflowBarHiddenSection"), let arrow = own("OverflowBarControlItem"), let display = divider.displayID,
               arrow.displayID == display else { throw EngineError.controlsUnavailable }
         var row = records.filter { $0.displayID == display }.sorted { $0.frame.minX < $1.frame.minX }
@@ -194,7 +213,7 @@ import OSLog
             _ = try await discover()
             guard let boundary = own("OverflowBarHiddenSection") else { throw EngineError.controlsUnavailable }
             let actual = records.filter { $0.displayID == display && !$0.isOwnControl }
-            if NativeLayoutPolicy.placementIsVerified(
+            if Set(eligible).isSubset(of: actual.map(\.id)), NativeLayoutPolicy.placementIsVerified(
                 items: actual.map { (id: $0.id, frame: $0.frame) },
                 divider: boundary.frame,
                 selected: Set(eligible)
@@ -211,8 +230,8 @@ import OSLog
         visibility?(true); revealed = false; verifiedHiddenLayout = true
     }
     func capture(_ items: [EngineItemRecord]) async -> [EngineCaptureFrame] {
-        guard CGPreflightScreenCaptureAccess() else { return [] }
-        return await worker.capture(items.map(\.windowID))
+        // Preflight in the authenticated process that actually reads the pixels.
+        await worker.capture(items.compactMap(\.captureWindowID))
     }
     private func usable(_ item: EngineItemRecord) -> Bool {
         guard let display = item.displayID else { return false }
@@ -233,16 +252,30 @@ import OSLog
     }
     private func activationWindows(pids: Set<Int32>, anchoredTo item: CGRect) -> [[String: Any]] {
         onScreenWindows().filter { row in
-            guard let pid = row[kCGWindowOwnerPID as String] as? Int32,
+            guard let pid = row[kCGWindowOwnerPID as String] as? Int32, pid != ProcessInfo.processInfo.processIdentifier,
                   let id = row[kCGWindowNumber as String] as? UInt32,
                   let layer = row[kCGWindowLayer as String] as? Int,
                   let frame = NativeWindowBridge.bounds(row) else { return false }
             return pids.contains(pid) || NativeResponseVerifier.isAnchoredPopup(NativeInterfaceWindow(id: id, pid: pid, layer: layer, frame: frame), to: item)
         }
     }
+    private func interfaceIDs(pids: Set<Int32>, frame: CGRect) -> Set<UInt32> {
+        Set(activationWindows(pids: pids, anchoredTo: frame).compactMap { $0[kCGWindowNumber as String] as? UInt32 })
+    }
+
     func activate(_ id: String, button: CGMouseButton = .left) async -> MenuBarActivationResult {
         guard !operating else { message?(EngineError.busy.localizedDescription); return .unavailable }
-        guard restorations.isEmpty else { message?("Close this menu before opening another icon, or choose Reveal Icons to stop automatic hiding."); return .unavailable }
+        if let pending = restoration {
+            let current = interfaceIDs(pids: pending.pids, frame: pending.frame)
+            guard pending.lifecycle.canYield(to: current, moved: pending.moved) else {
+                message?(pending.lifecycle.canYield(to: current, moved: false)
+                    ? "Choose Retry Hiding to put the previous icon back first."
+                    : "Close the open menu before opening another icon.")
+                return .unavailable
+            }
+            pending.task?.cancel()
+            restoration = nil
+        }
         guard AXIsProcessTrusted() else { visibility?(false); revealed = true; message?(EngineError.permission.localizedDescription); return .manualFallback }
         operating = true
         defer { operating = false; progress?(nil) }
@@ -253,7 +286,9 @@ import OSLog
             guard !protected(item), item.displayID != nil else { throw EngineError.unresolved }
             let shouldRehide = verifiedHiddenLayout
             let ordered = records.filter { $0.displayID == item.displayID }.sorted { $0.frame.minX < $1.frame.minX }
-            let index = ordered.firstIndex { $0.id == item.id }!
+            guard let index = ordered.firstIndex(where: { $0.id == item.id && $0.windowID == item.windowID }) else {
+                throw EngineError.unresolved
+            }
             let right = index + 1 < ordered.count ? ordered[index + 1].persistentID : nil
             let left = index > 0 ? ordered[index - 1].persistentID : nil
             var moved = false
@@ -276,25 +311,35 @@ import OSLog
             let originalFrame = live.frame
             var usedAX = false
             var axResult = "not attempted"
-            if button == .left && NativeActivationPolicy.usesAccessibilityPress(isElectron: live.isElectron, supportsPress: live.supportsPress) {
-                guard let pressed = await worker.press(live) else { throw EngineError.deadline }
+            if button == .left && NativeActivationPolicy.usesAccessibilityPress(
+                isElectron: live.isElectron, supportsPress: live.supportsPress, hosted: live.sourcePID != live.ownerPID
+            ) {
+                guard let pressed = await worker.press(live) else { throw EngineError.unresolved }
                 usedAX = pressed
-                axResult = pressed ? "succeeded" : "not resolved"
+                axResult = pressed ? "sent" : "unsupported"
                 if !usedAX { usedAX = activationWindows(pids: pids, anchoredTo: live.frame).contains { row in (row[kCGWindowNumber as String] as? UInt32).map { !before.contains($0) } ?? false } }
             }
             guard generation == operationGeneration else { throw CancellationError() }
             let logger = Logger(subsystem: "com.overflowbar.native", category: "activation")
             logger.info("Activation target window=\(live.windowID, privacy: .public), sourcePID=\(live.sourcePID ?? 0, privacy: .public), ownerPID=\(live.ownerPID, privacy: .public), AX=\(axResult, privacy: .public), nativeEvent=\(!usedAX, privacy: .public), desiredHidden=\(shouldRehide, privacy: .public)")
             if !usedAX {
+                // A fresh AX lookup or a menu bar reflow can invalidate the
+                // click point. Never deliver input to the replacement window.
+                guard let current = NativeWindowBridge.descriptions([live.windowID]).first,
+                      current[kCGWindowOwnerPID as String] as? Int32 == live.ownerPID,
+                      NativeWindowBridge.bounds(current) == originalFrame else { throw EngineError.unresolved }
                 let cursor = CGEvent(source: nil)?.location
                 let point = CGPoint(x: live.frame.midX, y: live.frame.midY)
                 CGDisplayHideCursor(display); CGWarpMouseCursorPosition(point)
-                defer { NativeEventRelay.release(point: point, window: live.windowID, pid: live.ownerPID, button: button); if let cursor { CGWarpMouseCursorPosition(cursor) }; CGDisplayShowCursor(display) }
+                defer { if let cursor { CGWarpMouseCursorPosition(cursor) }; CGDisplayShowCursor(display) }
                 try await Task.sleep(for: .milliseconds(10))
-                let down = try NativeEventRelay.event(type: button == .right ? .rightMouseDown : .leftMouseDown, point: point, window: live.windowID, pid: live.ownerPID, command: false, button: button)
-                let up = try NativeEventRelay.event(type: button == .right ? .rightMouseUp : .leftMouseUp, point: point, window: live.windowID, pid: live.ownerPID, command: false, button: button)
-                try await relay.post(down, pid: live.ownerPID, moving: false)
-                try await relay.post(up, pid: live.ownerPID, moving: false)
+                try await NativeEventRelay.deliverClick(button: button, send: { type in
+                    let event = try NativeEventRelay.event(type: type, point: point, window: live.windowID,
+                                                         pid: live.ownerPID, command: false, button: button)
+                    try await self.relay.post(event, pid: live.ownerPID, moving: false)
+                }, emergencyRelease: {
+                    NativeEventRelay.release(point: point, window: live.windowID, pid: live.ownerPID, button: button)
+                })
             }
             var interface: UInt32?
             var reacted = false
@@ -320,38 +365,46 @@ import OSLog
             if NativeActivationPolicy.shouldRestoreAfterMenu(verifiedHiddenLayout: shouldRehide, moved: moved) {
                 if interface != nil || !reacted {
                     if interface == nil { visibility?(false); revealed = true }
-                    restorations[id]?.cancel()
-                    restorations[id] = Task { [weak self] in
+                    restoration = MenuRestoration(lifecycle: NativeInterfaceLifecycle(before: before, interface: interface),
+                                                  pids: pids, frame: originalFrame, moved: moved)
+                    restoration?.task = Task { [weak self] in
                         guard let self else { return }
-                        defer { self.restorations[id] = nil }
-                        var lifecycle = NativeInterfaceLifecycle(before: before, interface: interface)
+                        // A later user selection may already own the next wait.
+                        defer { if !Task.isCancelled { self.restoration = nil } }
                         for _ in 0..<3_000 {
                             try? await Task.sleep(for: .milliseconds(100))
                             guard !Task.isCancelled else { return }
-                            let current = Set(self.activationWindows(pids: pids, anchoredTo: originalFrame).compactMap { $0[kCGWindowNumber as String] as? UInt32 })
-                            guard lifecycle.observe(current) else { continue }
+                            let current = self.interfaceIDs(pids: pids, frame: originalFrame)
+                            guard self.restoration?.lifecycle.observe(current) == true else { continue }
                             guard !self.operating else { continue }
                             self.operating = true; self.progress?("Restoring icon")
                             defer { self.operating = false; self.progress?(nil) }
                             do {
                                 _ = try await self.discover()
+                                try Task.checkCancellation()
                                 if moved {
                                     if let right, self.records.contains(where: { $0.id == right }) { try await self.move(id, relativeTo: right, left: true) }
                                     else if let left, self.records.contains(where: { $0.id == left }) { try await self.move(id, relativeTo: left, left: false) }
                                     else if let divider = self.own("OverflowBarHiddenSection") { try await self.move(id, relativeTo: divider.id, left: true) }
                                 }
-                                if shouldRehide { self.visibility?(true); self.revealed = false }
-                            } catch { self.visibility?(false); self.revealed = true; self.recoveryRequired?(); self.message?("The item was left accessible because restoring it failed: \(error.localizedDescription)") }
+                                if shouldRehide && !Task.isCancelled { self.visibility?(true); self.revealed = false }
+                            } catch {
+                                guard !Task.isCancelled else { return }
+                                self.visibility?(false)
+                                self.revealed = true
+                                self.recoveryRequired?()
+                                self.message?("The icon is still in the menu bar. Choose Retry Hiding to put it back.")
+                            }
                             return
                         }
                         self.visibility?(false); self.revealed = true; self.recoveryRequired?()
-                        self.message?("Menu state remains uncertain. The item was left accessible.")
+                        self.message?("The menu may still be open. Close it and choose Retry Hiding.")
                     }
                 } else {
                     visibility?(false); revealed = true
                 }
             }
-            return interface != nil ? .activated : reacted ? .itemChanged : restorations[id] == nil ? .unobserved : .awaitingManualInterface
+            return interface != nil ? .activated : reacted ? .itemChanged : restoration == nil ? .unobserved : .awaitingManualInterface
         } catch {
             visibility?(false); revealed = true; message?(error.localizedDescription); return .manualFallback
         }

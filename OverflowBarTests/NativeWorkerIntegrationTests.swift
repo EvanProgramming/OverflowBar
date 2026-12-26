@@ -78,6 +78,8 @@ final class NativeWorkerIntegrationTests: XCTestCase {
     @MainActor func testCaptureServiceIsEmbeddedAndAuthenticatedSeparately() async {
         let client = EngineWorkerClient()
         defer { client.cancel() }
+        let decision = await client.preflightCapture()
+        XCTAssertNotNil(decision, "A helper transport failure must be distinct from a denied system grant.")
         let frames = await client.capture([])
         XCTAssertTrue(frames.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appendingPathComponent("Contents/XPCServices/CaptureWorker.xpc").path))

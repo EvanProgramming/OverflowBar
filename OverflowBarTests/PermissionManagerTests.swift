@@ -10,6 +10,8 @@ private final class TestGuide: PermissionGuiding {
     var requests: [GuidedPermission] = []
     var returnedToApp = false
 
+    func rememberSource() {}
+
     func open(_ permission: GuidedPermission) -> Bool {
         requests.append(permission)
         showing = opens
@@ -25,6 +27,134 @@ private final class TestGuide: PermissionGuiding {
 
 @MainActor
 final class PermissionManagerTests: XCTestCase {
+    func testSlowAuthenticationStillFinishesAfterTheFloatingGuideTimesOut() async {
+        let guide = TestGuide()
+        var trusted = false
+        let permissions = PermissionManager(checkAccessibility: { trusted }, checkScreenRecording: { false },
+            registerApplication: { _ in }, promptForAccessibility: { XCTFail("Never repeat a prompt") },
+            guide: guide, pollInterval: .milliseconds(1))
+        let timedOut = expectation(description: "Guide dismissed after the initial wait")
+        let allowed = expectation(description: "Late approval without another click")
+        let observation = permissions.$accessibilityStatus.sink { status in
+            if status == .unavailable { timedOut.fulfill() }
+            if status == .enabled { allowed.fulfill() }
+        }
+        defer { observation.cancel(); permissions.stopGuidance() }
+        permissions.openSettings(.accessibility)
+        await fulfillment(of: [timedOut], timeout: 2)
+        XCTAssertFalse(guide.showing)
+        trusted = true
+        await fulfillment(of: [allowed], timeout: 1)
+        XCTAssertEqual(guide.requests, [.accessibility])
+    }
+
+    func testLateScreenRecordingGrantCanBeSeenByTheHelperAlone() async {
+        guard #unavailable(macOS 27) else { return }
+        var prompts = 0
+        var probes = 0
+        let permissions = PermissionManager(checkAccessibility: { true }, checkScreenRecording: { false },
+            registerApplication: { _ in }, promptForScreenRecording: { prompts += 1 },
+            checkCaptureWorker: { probes += 1; return probes > 20 },
+            guide: TestGuide(), pollInterval: .milliseconds(1))
+        let allowed = expectation(description: "Approved after the initial 20 helper checks")
+        let observation = permissions.$screenRecordingGranted.filter { $0 }.sink { _ in allowed.fulfill() }
+        defer { observation.cancel(); permissions.stopGuidance() }
+        permissions.request(.screenRecording)
+        await fulfillment(of: [allowed], timeout: 2)
+        XCTAssertEqual(prompts, 1)
+    }
+
+    func testHelperGrantLeavesTheMacOSQuitOrLaterDialogInFront() async {
+        guard #unavailable(macOS 27) else { return }
+        let guide = TestGuide()
+        let manager = PermissionManager(checkAccessibility: { true }, checkScreenRecording: { false },
+            registerApplication: { _ in }, checkCaptureWorker: { true }, guide: guide, pollInterval: .milliseconds(5))
+        manager.openSettings(.screenRecording)
+        let grant = expectation(description: "Capture helper confirmed the grant")
+        let observation = manager.$screenRecordingGranted.filter { $0 }.sink { _ in grant.fulfill() }
+        defer { observation.cancel(); manager.stopGuidance() }
+        await fulfillment(of: [grant], timeout: 1)
+        XCTAssertFalse(guide.showing)
+        XCTAssertFalse(guide.returnedToApp)
+    }
+
+    func testAfterGrantCaptureHelperCanConfirmAccessBeforeHostPreflightCatchesUp() async {
+        guard #unavailable(macOS 27) else { return }
+        var helperAccess = false
+        var probes = 0
+        var prompts = 0
+        let manager = PermissionManager(
+            checkAccessibility: { true }, checkScreenRecording: { false },
+            registerApplication: { _ in }, promptForAccessibility: { XCTFail() },
+            promptForScreenRecording: { prompts += 1 },
+            checkCaptureWorker: { probes += 1; return helperAccess },
+            guide: TestGuide())
+        await manager.refreshAfterActivation()
+        XCTAssertEqual(probes, 0)
+        manager.request(.screenRecording)
+        helperAccess = true
+        await manager.refreshAfterActivation()
+        manager.refresh()
+        XCTAssertTrue(manager.screenRecordingGranted)
+        helperAccess = false
+        await manager.refreshAfterActivation()
+        XCTAssertFalse(manager.screenRecordingGranted)
+        XCTAssertEqual(prompts, 1)
+    }
+
+    func testOptionalNativePromptDoesNotBlockSetupOrReaskAfterRefusal() {
+        guard #unavailable(macOS 27) else { return }
+        let guide = TestGuide()
+        var allowed = false
+        var prompts = 0
+        let permissions = PermissionManager(
+            checkAccessibility: { true }, checkScreenRecording: { allowed },
+            registerApplication: { XCTAssertEqual($0, Bundle.main.bundleURL) },
+            promptForAccessibility: { XCTFail() },
+            promptForScreenRecording: { prompts += 1 }, guide: guide)
+        permissions.refresh()
+        XCTAssertEqual(prompts, 0)
+        permissions.request(.screenRecording)
+        XCTAssertEqual(prompts, 1)
+        XCTAssertTrue(guide.requests.isEmpty)
+        permissions.stopGuidance()
+        XCTAssertTrue(permissions.accessibilityGranted)
+        XCTAssertFalse(permissions.screenRecordingGranted)
+        permissions.request(.screenRecording)
+        XCTAssertEqual(prompts, 1)
+        XCTAssertEqual(guide.requests, [.screenRecording])
+        allowed = true
+        permissions.refresh()
+        XCTAssertTrue(permissions.screenRecordingGranted)
+        permissions.stopGuidance()
+        allowed = false
+        permissions.refresh()
+        XCTAssertFalse(permissions.screenRecordingGranted)
+    }
+
+    func testFirstRequestAsksMacOSToListThisCopyAndRetryOpensSettings() {
+        guard !GuidedPermission.accessibility.usesPicker else { return }
+        let guide = TestGuide()
+        var prompts = 0
+        var registration: URL?
+        let permissions = PermissionManager(
+            checkAccessibility: { false }, checkScreenRecording: { false },
+            registerApplication: { registration = $0 },
+            promptForAccessibility: {
+                XCTAssertEqual(registration, Bundle.main.bundleURL)
+                prompts += 1
+            }, guide: guide)
+        permissions.refresh()
+        XCTAssertEqual(prompts, 0)
+        permissions.request(.accessibility)
+        XCTAssertEqual(prompts, 1)
+        XCTAssertTrue(guide.requests.isEmpty)
+        permissions.request(.accessibility)
+        XCTAssertEqual(prompts, 1)
+        XCTAssertEqual(guide.requests, [.accessibility])
+        permissions.stopGuidance()
+    }
+
     func testClickOpensGuideAndGrantReturnsWithoutSkippingContinue() async {
         let guide = TestGuide()
         var trusted = false
@@ -40,7 +170,7 @@ final class PermissionManagerTests: XCTestCase {
                                   permissions: permissions)
         XCTAssertFalse(gate.canUseMenuBar())
         XCTAssertTrue(guide.requests.isEmpty)
-        permissions.request(.accessibility)
+        permissions.openSettings(.accessibility)
         XCTAssertEqual(guide.requests, [.accessibility])
         XCTAssertEqual(registered, Bundle.main.bundleURL)
         XCTAssertTrue(guide.showing)
@@ -54,7 +184,7 @@ final class PermissionManagerTests: XCTestCase {
         XCTAssertTrue(guide.returnedToApp)
         XCTAssertFalse(gate.canUseMenuBar())
         XCTAssertTrue(gate.finish())
-        permissions.request(.accessibility)
+        permissions.openSettings(.accessibility)
         XCTAssertEqual(guide.requests.count, 1)
     }
 
@@ -64,22 +194,22 @@ final class PermissionManagerTests: XCTestCase {
         var allowed = false
         let permissions = PermissionManager(
             checkAccessibility: { true }, checkScreenRecording: { allowed },
-            registerApplication: { _ in XCTFail() }, promptForAccessibility: { XCTFail() },
+            registerApplication: { XCTAssertEqual($0, Bundle.main.bundleURL) }, promptForAccessibility: { XCTFail() },
             guide: guide, pollInterval: .milliseconds(5))
         XCTAssertTrue(guide.requests.isEmpty)
-        permissions.request(.screenRecording)
+        permissions.openSettings(.screenRecording)
         permissions.stopGuidance()
         XCTAssertFalse(guide.showing)
         XCTAssertTrue(permissions.accessibilityGranted)
         XCTAssertFalse(permissions.screenRecordingGranted)
-        permissions.request(.screenRecording)
+        permissions.openSettings(.screenRecording)
         let granted = expectation(description: "Screen Recording grant")
         let observation = permissions.$screenRecordingGranted.filter { $0 }.sink { _ in granted.fulfill() }
         defer { observation.cancel() }
         allowed = true
         await fulfillment(of: [granted], timeout: 2)
         XCTAssertEqual(guide.requests, [.screenRecording, .screenRecording])
-        XCTAssertTrue(guide.returnedToApp)
+        XCTAssertFalse(guide.returnedToApp)
         XCTAssertFalse(guide.showing)
     }
 
@@ -101,7 +231,7 @@ final class PermissionManagerTests: XCTestCase {
         let observation = permissions.$accessibilityStatus.filter { $0 == .enabled }.sink { _ in granted.fulfill() }
         defer { observation.cancel() }
 
-        permissions.request(.accessibility)
+        permissions.openSettings(.accessibility)
         XCTAssertEqual(calls, ["register", "prompt"])
         XCTAssertEqual(permissions.accessibilityStatus, .waiting)
         XCTAssertFalse(permissions.accessibilityGranted)
@@ -129,7 +259,7 @@ final class PermissionManagerTests: XCTestCase {
         let observation = permissions.$accessibilityStatus.filter { $0 == .unavailable }.sink { _ in timedOut.fulfill() }
         defer { observation.cancel() }
 
-        permissions.request(.accessibility)
+        permissions.openSettings(.accessibility)
         await fulfillment(of: [timedOut], timeout: 2)
         XCTAssertFalse(permissions.accessibilityGranted)
         XCTAssertFalse(guide.showing)
@@ -142,14 +272,14 @@ final class PermissionManagerTests: XCTestCase {
             checkAccessibility: { false }, checkScreenRecording: { false },
             registerApplication: { _ in }, promptForAccessibility: { XCTFail() },
             guide: guide, pollInterval: .milliseconds(5))
-        permissions.request(.accessibility)
+        permissions.openSettings(.accessibility)
         let dismissed = expectation(description: "Guide dismissed")
         let observation = permissions.$accessibilityStatus.first { $0 == .unavailable }.sink { _ in dismissed.fulfill() }
         defer { observation.cancel() }
         guide.showing = false
         await fulfillment(of: [dismissed], timeout: 2)
         XCTAssertFalse(permissions.accessibilityGranted)
-        permissions.request(.accessibility)
+        permissions.openSettings(.accessibility)
         XCTAssertTrue(guide.showing)
         XCTAssertEqual(guide.requests, [.accessibility, .accessibility])
         permissions.stopGuidance()
