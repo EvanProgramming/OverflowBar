@@ -133,9 +133,11 @@ struct ReviewView: View {
                 Text("with your second row").font(.body)
             }
             .foregroundStyle(.white)
-            .padding(.bottom, 42)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { ReviewLandscape() }
+            .background {
+                DesktopWallpaper()
+                    .overlay(.black.opacity(0.52))
+            }
             .accessibilityElement(children: .combine)
             HStack(spacing: 0) {
                 metric(activity.opens.formatted(), activity.opens == 1 ? "Icon open" : "Icon opens")
@@ -212,43 +214,5 @@ struct InvitationButtonStyle: ButtonStyle {
             .background(Color(red: 0.03, green: 0.36, blue: 0.79), in: Capsule())
             .brightness(configuration.isPressed ? -0.1 : 0)
             .contentShape(Capsule())
-    }
-}
-
-private struct ReviewLandscape: View {
-    var body: some View {
-        LinearGradient(colors: [Color(red: 0.07, green: 0.12, blue: 0.37),
-                                Color(red: 0.2, green: 0.30, blue: 0.68),
-                                Color(red: 0.64, green: 0.61, blue: 0.88)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay {
-                RadialGradient(colors: [.orange.opacity(0.95), .pink.opacity(0.32), .clear],
-                               center: .init(x: 0.84, y: 0.77), startRadius: 15, endRadius: 125)
-            }
-            .overlay {
-                Canvas { context, size in
-                    let w = size.width, h = size.height
-                    context.fill(Path(ellipseIn: CGRect(x: 0.84*w-20, y: 0.77*h-20, width: 40, height: 40)),
-                                 with: .color(Color(red: 1, green: 0.93, blue: 0.7)))
-                    for layer in 0..<3 {
-                        let level = CGFloat(layer)
-                        var hill = Path()
-                        hill.move(to: CGPoint(x: 0, y: h))
-                        for x in stride(from: 0.0, through: w, by: 1.0) {
-                            let y = h * (0.78 + level * 0.07 + 0.06 * sin(x / w * 6 - 1.9 + level))
-                            hill.addLine(to: CGPoint(x: x, y: y))
-                        }
-                        hill.addLine(to: CGPoint(x: w, y: h))
-                        hill.closeSubpath()
-                        context.fill(hill, with: .color(Color(hue: 0.63, saturation: 0.57 + level * 0.12,
-                                                              brightness: 0.84 - level * 0.16)))
-                    }
-                }
-                .accessibilityHidden(true)
-            }
-            .overlay(alignment: .topLeading) {
-                Image(systemName: "sparkles").font(.title2).foregroundStyle(.white)
-                    .padding(36).accessibilityHidden(true)
-            }
     }
 }

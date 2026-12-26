@@ -5,6 +5,15 @@ import XCTest
 
 @MainActor
 final class DesktopFlowTests: XCTestCase {
+    func testWallpaperSkipsUnavailableFilesAndBoundsDecodedSize() throws {
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let photo = try XCTUnwrap(Bundle.main.url(forResource: "ChristmasNight", withExtension: "jpg"))
+        XCTAssertNil(DesktopWallpaper.load(from: [missing]))
+        let image = try XCTUnwrap(DesktopWallpaper.load(from: [missing, photo]))
+        XCTAssertGreaterThan(image.width, image.height)
+        XCTAssertLessThanOrEqual(image.width, 1600)
+    }
+
     func testSetupCannotBeResizedSoSmallThatItsActionsDisappear() async throws {
         let suite = "OverflowBarTests.\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }

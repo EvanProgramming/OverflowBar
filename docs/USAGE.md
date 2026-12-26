@@ -2,7 +2,7 @@
 
 ## First launch
 
-Click the illustrated menu bar in **OverflowBar Setup** to try opening and closing the second row. The example uses sample icons and leaves your menu bar alone. The screens below show the [source build](DEVELOPMENT.md). Earlier releases may have different buttons.
+Click the sample menu bar in **OverflowBar Setup** to open and close the second row. The preview uses a built-in macOS wallpaper and sample icons. You can try it before granting any permissions. The screens below show the [source build](DEVELOPMENT.md). Earlier releases may have different buttons.
 
 <p><img src="assets/setup-example.png" width="536" alt="OverflowBar Setup with a sample second row and an Allow Accessibility button"></p>
 

@@ -28,9 +28,9 @@
 
 ## Visual assets
 
-The [Year in Review preview](assets/year-in-review.png) uses sample data rendered from the 1.6.1 feature code on macOS 26.4.
+The [setup and editor screenshots](USAGE.md) and [Year in Review](assets/year-in-review.png) show native windows from the development build based on 1.6.3 (24) on macOS 26.4. They use sample icons, activity and permission states. The wallpaper comes from macOS and can vary by system version.
 
-The [app icon](../assets/overflowbar-icon.png) is the current OverflowBar brand asset. The [setup and editor screenshots](USAGE.md) show native windows from the development build based on 1.6.3 (24) on macOS 26.4, with sample icons and simulated permission states. The second row example also uses sample icons on macOS 26.4. The [1.6.0 release notes](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.6.0) cover the original layout editor and setup.
+The [app icon](../assets/overflowbar-icon.png) is the current OverflowBar brand asset. The second row example also uses sample icons on macOS 26.4. The [1.6.0 release notes](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.6.0) cover the original layout editor and setup.
 
 The older `second-row-open.png` and `second-row-closed.png` captures have unverified app and macOS versions. Before adding screenshots, record both versions and check for private menu bar or screen content.
 

@@ -166,11 +166,14 @@ struct OnboardingView: View {
 
 /// A safe practice surface. No discovery, capture, or changes to the real menu bar.
 private struct MenuBarDemo: View {
+    private let menuHeight: CGFloat = 34
+    private let gap: CGFloat = 8
+    private let rowHeight: CGFloat = 44
+
     @AppStorage(OverflowPanelControl.showToolsKey) private var showTools = false
     @State private var open = false
     @State private var hasInteracted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.menuBarMaterial) private var material
 
     var body: some View {
         Button {
@@ -190,9 +193,19 @@ private struct MenuBarDemo: View {
     }
 
     private var desktop: some View {
-        ZStack(alignment: .top) {
-            MenuBarLandscape()
-            VStack(spacing: 8) {
+        let rowCenter = menuHeight + gap + rowHeight / 2
+        return ZStack(alignment: .top) {
+            DesktopWallpaper(centerY: rowCenter)
+                .overlay(alignment: .top) {
+                    LinearGradient(stops: [
+                        .init(color: .black.opacity(0.56), location: 0),
+                        .init(color: .black.opacity(0.42), location: 0.60),
+                        .init(color: .clear, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 2 * rowCenter)
+                }
+                .clipped()
+            VStack(spacing: gap) {
                 HStack(spacing: 16) {
                     Image(systemName: "apple.logo")
                     Text("Finder").fontWeight(.semibold)
@@ -206,13 +219,13 @@ private struct MenuBarDemo: View {
                 }
                 .font(.body)
                 .padding(.horizontal, 18)
-                .frame(height: 34)
-                .background(material.menuBarFill)
+                .frame(height: menuHeight)
                 .overlay {
                     Image(nsImage: StatusBarController.controlMark(open: open))
                         .frame(width: 36, height: 28)
                         .background(.primary.opacity(open ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 6))
                 }
+                .modifier(PreviewMenuBar())
                 SecondRowGlass(isPresented: open) {
                     HStack(spacing: 0) {
                         ForEach(["headphones", "cloud", "moon.fill", "music.note", "paperplane"], id: \.self) { icon in
@@ -226,7 +239,7 @@ private struct MenuBarDemo: View {
                     }
                     .padding(.horizontal, OverflowPanelLayout.endPadding)
                     .font(.system(size: 15, weight: .medium))
-                    .frame(height: 44)
+                    .frame(height: rowHeight)
                 }
             }
         }

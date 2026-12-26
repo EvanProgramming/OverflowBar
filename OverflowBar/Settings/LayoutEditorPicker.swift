@@ -128,7 +128,7 @@ struct LayoutPreview: View {
         VStack(spacing: 0) {
             lane(.menuBar)
                 .frame(height: LayoutDestination.menuBarHeight)
-                .background(material.menuBarFill)
+                .modifier(PreviewMenuBar())
             lane(.secondRow)
                 .frame(height: 76)
         }
@@ -136,10 +136,10 @@ struct LayoutPreview: View {
             if material.isOpaque {
                 Color(nsColor: .controlBackgroundColor)
             } else {
-                MenuBarLandscape()
-                    .flipsForRightToLeftLayoutDirection(true)
+                DesktopWallpaper()
+                    .overlay(.black.opacity(0.36))
                     .overlay(alignment: .leading) {
-                        LinearGradient(colors: [.black.opacity(0.5), .black.opacity(0.35), .clear],
+                        LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.35), .clear],
                                        startPoint: .leading, endPoint: .trailing)
                             .flipsForRightToLeftLayoutDirection(true)
                             .frame(width: 230)
@@ -170,7 +170,7 @@ struct LayoutPreview: View {
         return HStack(spacing: 12) {
             Text(destination.rawValue)
                 .font(.body.weight(.medium))
-                .foregroundStyle(isSecondRow && !material.isOpaque ? Color.white : .primary)
+                .foregroundStyle(isSecondRow && !material.isOpaque ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 .fixedSize()
                 .accessibilityValue(icons.count == 1 ? "1 icon" : "\(icons.count) icons")
             Spacer(minLength: 0)
@@ -178,12 +178,20 @@ struct LayoutPreview: View {
                 SecondRowGlass(isPresented: true) {
                     if icons.isEmpty {
                         Text(usesAppHiding ? "Drop apps here" : "Drop icons here")
+                            .fontWeight(.medium)
                             .padding(.horizontal, 16)
                             .frame(height: 44)
                     } else {
                         iconStrip(icons, isSecondRow: true)
                             .padding(.horizontal, OverflowPanelLayout.endPadding)
                             .frame(height: 44)
+                    }
+                }
+                .background {
+                    // Unlike the app artwork, the drop instructions need
+                    // consistent text contrast over the bright part of the photo.
+                    if #available(macOS 26, *), icons.isEmpty, !material.isOpaque {
+                        Capsule().fill(.black.opacity(0.34))
                     }
                 }
             } else {

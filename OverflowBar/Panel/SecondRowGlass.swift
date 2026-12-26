@@ -7,6 +7,15 @@ struct MenuBarMaterial {
 
     var isOpaque: Bool { reduceTransparency || contrast == .increased }
 
+    @available(macOS 26, *)
+    func rowGlass(inFloatingPanel: Bool, reduceMotion: Bool) -> Glass? {
+        guard !isOpaque else { return nil }
+        // Real panels need adaptive contrast over arbitrary apps. The sample
+        // desktop provides its own darkened backdrop for the clear variant.
+        if inFloatingPanel { return .regular }
+        return reduceMotion ? .clear : .clear.interactive()
+    }
+
     var menuBarFill: AnyShapeStyle {
         isOpaque ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.thinMaterial)
     }
@@ -19,6 +28,29 @@ struct MenuBarMaterial {
 extension EnvironmentValues {
     var menuBarMaterial: MenuBarMaterial {
         MenuBarMaterial(reduceTransparency: accessibilityReduceTransparency, contrast: colorSchemeContrast)
+    }
+}
+
+/// The full-width menu bar in both desktop previews.
+struct PreviewMenuBar: ViewModifier {
+    @Environment(\.menuBarMaterial) private var material
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *), !material.isOpaque {
+            content
+                .foregroundStyle(.white)
+                .background {
+                    // The menu bar runs off the edges of the sample desktop.
+                    // Keep the raised glass rim outside the strip.
+                    Color.clear
+                        .glassEffect(.clear, in: Rectangle())
+                        .padding(-16)
+                        .clipped()
+                        .allowsHitTesting(false)
+                }
+        } else {
+            content.background(material.menuBarFill)
+        }
     }
 }
 
@@ -42,11 +74,12 @@ struct SecondRowGlass<Content: View>: View {
 
     @ViewBuilder private func surface(in shape: some InsettableShape) -> some View {
         let row = ZStack(alignment: .top) {
-            if #available(macOS 26, *), !material.isOpaque {
+            if #available(macOS 26, *),
+               let glass = material.rowGlass(inFloatingPanel: inFloatingPanel, reduceMotion: reduceMotion) {
                 GlassEffectContainer {
                     if isPresented {
-                        content()
-                            .glassEffect(.regular, in: shape)
+                        renderedContent
+                            .glassEffect(glass, in: shape)
                             .glassEffectTransition(.materialize)
                             .transition(transition)
                     }
@@ -64,6 +97,14 @@ struct SecondRowGlass<Content: View>: View {
         // The NSPanel casts its own shadow beyond the window frame. Letting the
         // material draw a second one inside the frame leaves rectangular edges.
         if inFloatingPanel { row.clipShape(shape) } else { row }
+    }
+
+    @ViewBuilder private var renderedContent: some View {
+        if inFloatingPanel {
+            content()
+        } else {
+            content().foregroundStyle(.white)
+        }
     }
 
     private var transition: AnyTransition {

@@ -5,6 +5,14 @@ import XCTest
 @testable import OverflowBar
 
 final class OverflowPanelTests: XCTestCase {
+    func testOnlyTheWallpaperPreviewUsesClearGlass() {
+        guard #available(macOS 26, *) else { return }
+        let standard = MenuBarMaterial(reduceTransparency: false, contrast: .standard)
+        XCTAssertEqual(standard.rowGlass(inFloatingPanel: false, reduceMotion: false), .clear.interactive())
+        XCTAssertEqual(standard.rowGlass(inFloatingPanel: false, reduceMotion: true), .clear)
+        XCTAssertEqual(standard.rowGlass(inFloatingPanel: true, reduceMotion: false), .regular)
+    }
+
     @MainActor
     func testInvitationCanBeTabbedToWithoutChangingArrowNavigation() {
         let state = OverflowPanelPresentationState()
@@ -32,6 +40,11 @@ final class OverflowPanelTests: XCTestCase {
         for (reduce, contrast) in [(true, ColorSchemeContrast.standard), (false, .increased), (true, .increased)] {
             let material = MenuBarMaterial(reduceTransparency: reduce, contrast: contrast)
             XCTAssertTrue(material.isOpaque)
+            if #available(macOS 26, *) {
+                for floating in [true, false] {
+                    XCTAssertNil(material.rowGlass(inFloatingPanel: floating, reduceMotion: false))
+                }
+            }
             for scheme in [ColorScheme.light, .dark] {
                 let sample = VStack(spacing: 0) {
                     Rectangle().fill(material.menuBarFill).frame(width: 144, height: 34)
