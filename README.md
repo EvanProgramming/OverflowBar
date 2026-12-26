@@ -13,7 +13,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-en.png" width="220" height="60" alt="Download for Mac" /></a>
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">
+    <picture>
+      <source srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-en.png" />
+      <img src="assets/mac-button-en.png" width="220" height="60" alt="Download for Mac" />
+    </picture>
+  </a>
   <br />
   <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">Download</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · Free &amp; open source · macOS&nbsp;15+</sub>
 </p>

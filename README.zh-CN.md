@@ -13,7 +13,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-zh.png" width="220" height="60" alt="下载 Mac 版" /></a>
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">
+    <picture>
+      <source srcset="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-zh.png" />
+      <img src="assets/mac-button-zh.png" width="220" height="60" alt="下载 Mac 版" />
+    </picture>
+  </a>
   <br />
   <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">下载 DMG</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · 免费开源 · macOS&nbsp;15、26&nbsp;和&nbsp;27</sub>
 </p>
