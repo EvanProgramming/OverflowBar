@@ -1,13 +1,8 @@
 name: Release preflight
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Candidate version from OverflowBar/Resources/Info.plist
-        required: true
-        default: 1.5.1
-        type: string
+  push:
+    branches: [release-preflight-1.6.4]
 
 permissions:
   contents: read
@@ -17,6 +12,12 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 4a4cf2d008cacccdc75d4047025a5a2634edb83b
+          persist-credentials: false
+
+      - name: Confirm the signed candidate is checked out
+        run: test "$(git rev-parse HEAD)" = "4a4cf2d008cacccdc75d4047025a5a2634edb83b"
 
       - name: Verify Xcode 26 toolchain
         shell: bash
@@ -28,7 +29,7 @@ jobs:
       - name: Validate metadata and scripts
         shell: bash
         env:
-          CANDIDATE_VERSION: ${{ inputs.version }}
+          CANDIDATE_VERSION: 1.6.4
         run: |
           set -euo pipefail
           test "$CANDIDATE_VERSION" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' OverflowBar/Resources/Info.plist)"
@@ -51,7 +52,7 @@ jobs:
       - name: Build package and verify signatures
         shell: bash
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: 1.6.4
           DERIVED_DATA: ${{ runner.temp }}/overflowbar-preflight-release
           OUTPUT_DIR: ${{ runner.temp }}/overflowbar-preflight-artifacts
           SKIP_FINDER_LAYOUT: "1"
@@ -79,7 +80,7 @@ jobs:
         shell: bash
         env:
           DERIVED_DATA: ${{ runner.temp }}/overflowbar-preflight-release
-          VERSION: ${{ inputs.version }}
+          VERSION: 1.6.4
         run: |
           set -euo pipefail
           old_dir="$RUNNER_TEMP/overflowbar-1.0.19"
@@ -114,7 +115,7 @@ jobs:
         shell: bash
         env:
           SPARKLE_ED_KEY: ${{ secrets.SPARKLE_ED_KEY }}
-          VERSION: ${{ inputs.version }}
+          VERSION: 1.6.4
           DERIVED_DATA: ${{ runner.temp }}/overflowbar-preflight-release
           OUTPUT_DIR: ${{ runner.temp }}/overflowbar-preflight-artifacts
         run: |
@@ -202,7 +203,7 @@ jobs:
       - name: Retain nonpublishing preflight artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: OverflowBar-${{ inputs.version }}-preflight
+          name: OverflowBar-1.6.4-preflight
           path: ${{ runner.temp }}/overflowbar-preflight-artifacts/
           if-no-files-found: error
           retention-days: 7
