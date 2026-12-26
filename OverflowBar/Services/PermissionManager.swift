@@ -241,7 +241,8 @@ final class PermissionManager: ObservableObject {
                     self.refresh()
                 }
                 let granted = self.granted(permission)
-                if granted || (guiding && opened && !self.guide.followSettings()) {
+                // Settings can be opened by macOS's own alert or by our retry.
+                if granted || (guiding && !self.guide.followSettings(for: permission)) {
                     // System Settings may still be asking whether to quit. Never
                     // cover that choice just because a preview is already usable.
                     self.stopGuidance(returnToApp: granted && permission == .accessibility)

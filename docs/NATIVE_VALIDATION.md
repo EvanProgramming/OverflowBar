@@ -10,6 +10,8 @@ Helper tests must demonstrate authenticated ad-hoc discovery, rejection of misma
 
 Use two ad hoc builds with different code hashes. Replace the app in Applications, keeping the same bundle ID and user account. Test in a disposable account if you need to change privacy settings.
 
+During the permission checks, look for the [floating guide](PERMISSIONS.md#accessibility) when System Settings opens from the first prompt and from **Open System Settings…**. If the app is missing, click **Replay example** and drag the large icon while the pointer is moving. The example should stop. Verify the entry appears in the correct System Settings list, then turn it on. Screen Recording uses the top list. With Reduce Motion on, expect a still illustration. In a system app picker, expect picker instructions.
+
 1. On the first build, allow Accessibility and live previews on a supported Mac. Apply a layout, then make one more edit and close the editor without applying it.
 2. Quit and replace the app. Confirm that setup stays out of the way when access still works. If macOS remembers only the earlier copy, cancel **Repair Access** once. Check that the saved choices and the other permission are intact. Confirm the repair, approve the switch in System Settings, and choose **Resume OverflowBar**. The saved layout should return with the last edit still pending.
 3. Before granting Screen Recording to the new copy, open the second row and check that the icons are usable. On macOS 15 and 26, open **Settings → Permissions** and approve live previews. If macOS offers **Later**, choose it and verify that live status changes appear in the row with the same OverflowBar process ID. Switching previews off should immediately remove the captured images.

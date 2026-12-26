@@ -28,7 +28,7 @@ enum GuidedPermission {
 protocol PermissionGuiding: AnyObject {
     func rememberSource()
     func open(_ permission: GuidedPermission) -> Bool
-    func followSettings() -> Bool
+    func followSettings(for permission: GuidedPermission) -> Bool
     func dismiss(returnToApp: Bool)
 }
 
@@ -39,14 +39,16 @@ final class PermissionGuide: PermissionGuiding {
     private var foundSettings = false
 
     func rememberSource() {
+        foundSettings = false
         source = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.orderedWindows.first(where: { $0.isVisible && $0.canBecomeMain })
     }
 
     func open(_ permission: GuidedPermission) -> Bool {
-        guard NSWorkspace.shared.open(permission.settingsURL) else { return false }
-        let content = NSHostingView(rootView: PermissionGuideView(permission: permission) { [weak self] in
-            self?.dismiss(returnToApp: true)
-        })
+        NSWorkspace.shared.open(permission.settingsURL)
+    }
+
+    static func makePanel(for permission: GuidedPermission, close: @escaping () -> Void) -> NSPanel {
+        let content = NSHostingView(rootView: PermissionGuideView(permission: permission, close: close))
         let panel = NSPanel(contentRect: CGRect(origin: .zero, size: content.fittingSize),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = "OverflowBar Permission Guide"
@@ -60,30 +62,34 @@ final class PermissionGuide: PermissionGuiding {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.contentView = content
-        self.panel = panel
-        foundSettings = false
-        return true
+        return panel
     }
 
     // Window metadata works before Accessibility is granted. Never read the
     // contents or title of another window, or move the user's Settings window.
-    func followSettings() -> Bool {
-        guard let panel, source?.isVisible == true else { return false }
+    func followSettings(for permission: GuidedPermission) -> Bool {
+        // A system prompt can outlive its source window. If we never showed
+        // the guide, keep checking for a grant without displaying a panel.
+        guard let source else { return !foundSettings }
+        guard source.isVisible else { return false }
         guard let app = NSWorkspace.shared.frontmostApplication,
               app.bundleIdentifier == MenuBarSwitchTarget.settingsBundle else {
-            if panel.isVisible { panel.orderOut(nil) }
+            if let panel, panel.isVisible { panel.orderOut(nil) }
             return true
         }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] ?? []
-        let frame = Self.settingsFrame(windows: windows, pid: app.processIdentifier,
-                                       primaryHeight: NSScreen.screens.first?.frame.height ?? 0)
-        if frame == nil && foundSettings { return false }
-        foundSettings = frame != nil
-        let screen = frame.flatMap { frame in
-            NSScreen.screens.first { $0.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) }
-        } ?? NSScreen.main
+        guard let frame = Self.settingsFrame(windows: windows, pid: app.processIdentifier,
+                                             primaryHeight: NSScreen.screens.first?.frame.height ?? 0)
+        else { return !foundSettings }
+        foundSettings = true
+        let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) } ?? NSScreen.main
         guard let screen else { return false }
+        // Start the example only once the user can see the Settings window.
+        let panel = self.panel ?? Self.makePanel(for: permission) { [weak self] in
+            self?.dismiss(returnToApp: true)
+        }
+        self.panel = panel
         let origin = Self.origin(size: panel.frame.size, below: frame, visible: screen.visibleFrame)
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
         if !panel.isVisible {
@@ -129,48 +135,68 @@ final class PermissionGuide: PermissionGuiding {
         if frame.maxX + 8 + size.width <= safe.maxX { return CGPoint(x: frame.maxX + 8, y: y) }
         if frame.minX - 8 - size.width >= safe.minX { return CGPoint(x: frame.minX - 8 - size.width, y: y) }
         if frame.maxY + 8 + size.height <= safe.maxY { return CGPoint(x: x, y: frame.maxY + 8) }
-        return CGPoint(x: safe.minX, y: safe.minY)
+        // A maximized window may leave no outside space. Stay over the
+        // sidebar and clear of the Add button along the bottom.
+        return CGPoint(x: safe.minX, y: clamp(frame.midY - size.height / 2, safe.minY, safe.maxY - size.height))
     }
 }
 
-private struct PermissionGuideView: View {
+struct PermissionGuideView: View {
     let permission: GuidedPermission
     let close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var replay = 0
 
     private var instruction: String {
-        if permission.usesPicker { return "Use + to add OverflowBar" }
-        return "Turn on OverflowBar"
+        if permission.usesPicker { return "Select OverflowBar and follow the prompts." }
+        let destination = permission == .screenRecording ? "the top list" : "the list"
+        return "If it’s missing from System Settings, drag this icon into \(destination) or click +."
     }
 
     var body: some View {
-        SecondRowGlass(isPresented: true, inFloatingPanel: true) {
-            HStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(instruction).font(.title3.weight(.semibold))
-                    Text(permission.usesPicker ? "Select OverflowBar and follow the prompts." :
-                            (permission == .screenRecording ? "If macOS asks you to quit, choose Later." :
-                                "Return to setup once the switch is on."))
+        SecondRowGlass(isPresented: true, expanded: true, inFloatingPanel: true) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    Text(permission.usesPicker ? "Use + to add OverflowBar" : "Turn on OverflowBar")
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if !permission.usesPicker && !reduceMotion {
+                        control("Replay example", symbol: "arrow.counterclockwise") { replay += 1 }
+                    }
+                    control("Close permission guide", symbol: "xmark", action: close)
+                }
+                Text(instruction)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !permission.usesPicker {
+                    PermissionDragExample(replay: replay)
+                }
+                if permission == .screenRecording {
+                    Text("If macOS asks you to quit, choose Later.")
                         .font(.callout)
-                        .foregroundStyle(.primary.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .semibold))
-                        .frame(width: 30, height: 30)
-                        .background(.primary.opacity(0.08), in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(SecondRowButtonStyle())
-                .accessibilityLabel("Close permission guide")
-                .help("Close permission guide")
             }
-            .padding(.leading, 12)
-            .padding(.trailing, 18)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 16)
+            .frame(width: 320)
         }
         .fixedSize()
         .padding(OverflowPanelLayout.glassInset)
+    }
+
+    private func control(_ label: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 28, height: 28)
+                .background(.primary.opacity(0.08), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(SecondRowButtonStyle())
+        .accessibilityLabel(label)
+        .help(label)
     }
 }

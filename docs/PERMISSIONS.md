@@ -4,15 +4,23 @@ You only need Accessibility to arrange icons and open their menus. Screen Record
 
 ## Accessibility
 
-Click **Allow Accessibility…** in setup and follow the macOS prompt. If the prompt has already closed, click **Open System Settings…** and turn on OverflowBar. Once the setup window shows **Accessibility is on**, click **Choose Icons**, **Choose Apps**, or **Resume OverflowBar**.
+Click **Allow Accessibility…** in setup and follow the macOS prompt. If the prompt has already closed, click **Open System Settings…**.
 
-On macOS 27.0–27.2, look for **Device Control and Data Access**. On macOS 27.3 and later, use the [system app picker](https://support.apple.com/en-us/149699) under **System & App Protection Override**. If you turn off access later, OverflowBar pauses and keeps your saved layout.
+If OverflowBar is in the list, turn it on. If it’s missing, drag the large icon from the floating guide into the list in System Settings, then turn on the switch. You can also click **+** and choose OverflowBar from Applications.
+
+On macOS 27.0–27.2, look for **Device Control and Data Access**. On macOS 27.3 and later, use the [system app picker](https://support.apple.com/en-us/149699) under **System & App Protection Override**. The guide shows picker instructions there.
+
+[Watch the drag example](assets/permission-guide.gif). In the guide, click **Replay example** to watch again. With Reduce Motion on, you’ll see a still illustration.
+
+Once setup shows **Accessibility is on**, click **Choose Icons**, **Choose Apps**, or **Resume OverflowBar**. If you turn off access later, OverflowBar pauses and keeps your saved layout.
 
 ## Screen & System Audio Recording
 
 On macOS 15 and 26, choose **Settings → Permissions → Live icon previews → Allow…** if you want to see changing status icons. You can turn previews off here later without revoking system permission. With previews off or unavailable, the row uses app icons or symbols. On macOS 27 the row always uses app artwork.
 
-Choose **Open System Settings** in the macOS alert, then turn on OverflowBar. If macOS asks you to quit, choose **Later**. OverflowBar checks for access in the background. Open the second row again to see the previews.
+Choose **Open System Settings** in the macOS alert. Turn on OverflowBar in the **top list** for screen and system audio. If it’s missing, drag the large icon from the guide into that list or click **+** to add it.
+
+If macOS asks you to quit, choose **Later**. OverflowBar checks for access in the background. Open the second row again to see the previews.
 
 If your version of macOS still requires **Quit & Reopen**, your selection and draft are saved. An immediate relaunch takes you back to Permissions.
 

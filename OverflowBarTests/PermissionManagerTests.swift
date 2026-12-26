@@ -9,16 +9,21 @@ private final class TestGuide: PermissionGuiding {
     var showing = false
     var requests: [GuidedPermission] = []
     var returnedToApp = false
+    var onFollow: ((GuidedPermission) -> Void)?
 
-    func rememberSource() {}
+    func rememberSource() { showing = true }
 
     func open(_ permission: GuidedPermission) -> Bool {
         requests.append(permission)
-        showing = opens
         return opens
     }
 
-    func followSettings() -> Bool { showing }
+    func followSettings(for permission: GuidedPermission) -> Bool {
+        onFollow?(permission)
+        onFollow = nil
+        return showing
+    }
+
     func dismiss(returnToApp: Bool) {
         showing = false
         returnedToApp = returnToApp
@@ -27,6 +32,32 @@ private final class TestGuide: PermissionGuiding {
 
 @MainActor
 final class PermissionManagerTests: XCTestCase {
+    func testFirstPromptCanShowTheGuideWithoutOpeningSettingsTwice() async {
+        guard #unavailable(macOS 27) else { return }
+        for permission in [GuidedPermission.accessibility, .screenRecording] {
+            let guide = TestGuide()
+            let followed = expectation(description: "Follow Settings after the native prompt")
+            guide.onFollow = {
+                XCTAssertEqual($0, permission)
+                followed.fulfill()
+            }
+            var prompts: [GuidedPermission] = []
+            let manager = PermissionManager(checkAccessibility: { false }, checkScreenRecording: { false },
+                registerApplication: { _ in },
+                promptForAccessibility: { prompts.append(.accessibility) },
+                promptForScreenRecording: { prompts.append(.screenRecording) },
+                checkCaptureWorker: { false }, guide: guide, pollInterval: .milliseconds(5))
+            manager.request(permission)
+            await fulfillment(of: [followed], timeout: 1)
+            XCTAssertEqual(prompts, [permission])
+            XCTAssertTrue(guide.requests.isEmpty)
+            XCTAssertFalse(manager.accessibilityGranted)
+            XCTAssertFalse(manager.screenRecordingGranted)
+            manager.stopGuidance()
+            XCTAssertFalse(guide.showing)
+        }
+    }
+
     func testSlowAuthenticationStillFinishesAfterTheFloatingGuideTimesOut() async {
         let guide = TestGuide()
         var trusted = false
@@ -307,5 +338,85 @@ final class PermissionManagerTests: XCTestCase {
         XCTAssertFalse(low.intersects(guide))
         let fallback = PermissionGuide.origin(size: size, below: nil, visible: screen)
         XCTAssertTrue(screen.contains(CGRect(origin: fallback, size: size)))
+    }
+
+    func testGuidePresentsANonActivatingPanelThatFitsBesideSettings() {
+        let display = CGRect(x: 0, y: 25, width: 1440, height: 810)
+        let settings = CGRect(x: 370, y: 60, width: 700, height: 750)
+        for permission in [GuidedPermission.accessibility, .screenRecording] {
+            let panel = PermissionGuide.makePanel(for: permission) {}
+            defer { panel.close() }
+            XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+            XCTAssertTrue(panel.isFloatingPanel)
+            XCTAssertFalse(panel.isVisible)
+            panel.contentView?.layoutSubtreeIfNeeded()
+            func dragSource(in view: NSView) -> AppBundleDragSource? {
+                if let source = view as? AppBundleDragSource { return source }
+                return view.subviews.lazy.compactMap { dragSource(in: $0) }.first
+            }
+            let source = panel.contentView.flatMap { dragSource(in: $0) }
+            if permission.usesPicker {
+                XCTAssertNil(source)
+            } else {
+                XCTAssertEqual(source?.bounds.size, CGSize(width: 54, height: 54))
+            }
+            let size = panel.frame.size
+            XCTAssertGreaterThan(size.width, 200)
+            XCTAssertLessThan(size.height, 240)
+            let origin = PermissionGuide.origin(size: size, below: settings, visible: display)
+            let guide = CGRect(origin: origin, size: size)
+            XCTAssertTrue(display.contains(guide))
+            XCTAssertFalse(settings.intersects(guide))
+
+            let compact = CGRect(x: 0, y: 24, width: 1024, height: 600)
+            let inset = PermissionGuide.origin(size: size, below: compact, visible: compact)
+            let overlay = CGRect(origin: inset, size: size)
+            XCTAssertTrue(compact.contains(overlay))
+            XCTAssertGreaterThan(overlay.minY, compact.minY + 60)
+            XCTAssertLessThan(overlay.maxX, compact.midX)
+        }
+    }
+
+    func testNoWindowForTheExampleDoesNotEndTheNativeRequest() {
+        let guide = PermissionGuide()
+        XCTAssertTrue(guide.followSettings(for: .accessibility))
+        XCTAssertTrue(guide.followSettings(for: .screenRecording))
+    }
+
+    func testDragCarriesTheRunningApplicationFileURL() throws {
+        let view = AppBundleDragSource(frame: CGRect(x: 0, y: 0, width: 54, height: 54))
+        let item = view.draggingItem()
+        let url = try XCTUnwrap(item.item as? NSURL)
+        XCTAssertEqual(url as URL, Bundle.main.bundleURL)
+        XCTAssertTrue(url.isFileURL)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        XCTAssertTrue(pasteboard.writeObjects([url]))
+        XCTAssertEqual(pasteboard.string(forType: .fileURL), Bundle.main.bundleURL.absoluteString)
+        XCTAssertEqual(item.draggingFrame, view.bounds)
+    }
+
+    func testExamplePicksUpTheIconDropsItAndOnlyThenTurnsOnTheSwitch() {
+        let width: CGFloat = 288
+        func frame(_ time: Double) -> PermissionDragFrame {
+            PermissionDragFrame(elapsed: time, width: width)
+        }
+        XCTAssertEqual(frame(0).cursorOpacity, 0)
+        XCTAssertEqual(frame(0.85).cursor, PermissionDragFrame.source)
+        let carrying = frame(1.48)
+        XCTAssertEqual(carrying.icon, carrying.cursor)
+        XCTAssertGreaterThan(carrying.icon.x, PermissionDragFrame.source.x)
+        XCTAssertLessThan(carrying.icon.y, PermissionDragFrame.source.y)
+        XCTAssertEqual(carrying.added, 0)
+        XCTAssertEqual(frame(2.04).icon, PermissionDragFrame.drop)
+        XCTAssertEqual(frame(2.04).highlight, 1)
+        XCTAssertEqual(frame(2.3).added, 1)
+        XCTAssertEqual(frame(3.05).enabled, 0)
+        XCTAssertEqual(frame(3.05).cursor.x, width - 25)
+        let still = frame(PermissionDragFrame.duration)
+        XCTAssertEqual(still.enabled, 1)
+        XCTAssertEqual(still.highlight, 0)
+        XCTAssertEqual(still.cursorOpacity, 0)
+        XCTAssertEqual(frame(30).cursorOpacity, 0)
     }
 }
