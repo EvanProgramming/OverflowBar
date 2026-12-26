@@ -1,18 +1,19 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/hero-still-dark.png" />
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-still-light.png" />
-    <img src="assets/hero.svg" width="100%" alt="OverflowBar" />
+    <source media="(max-width: 520px) and (prefers-color-scheme: dark)" srcset="assets/overflowbar-mobile-dark.webp" />
+    <source media="(max-width: 520px)" srcset="assets/overflowbar-mobile-light.webp" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/overflowbar-dark.webp" />
+    <img src="assets/overflowbar-light.webp" width="100%" alt="OverflowBar" />
   </picture>
 </h1>
 
 <p align="center">
   <strong>A second row for your menu bar.</strong><br />
-  Tuck away the icons you rarely click. Your apps keep running.
+  Tuck icons away. Your apps keep running.
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="assets/download.svg" width="232" alt="Download OverflowBar for macOS (.dmg)" /></a>
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="assets/download.svg" width="220" alt="Download for Mac (OverflowBar .dmg)" /></a>
   <br />
   <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · Free &amp; open source · macOS 15+</sub>
 </p>

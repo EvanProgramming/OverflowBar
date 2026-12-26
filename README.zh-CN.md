@@ -1,8 +1,9 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/hero-still-dark.png" />
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero-still-light.png" />
-    <img src="assets/hero.svg" width="100%" alt="OverflowBar" />
+    <source media="(max-width: 520px) and (prefers-color-scheme: dark)" srcset="assets/overflowbar-mobile-dark.webp" />
+    <source media="(max-width: 520px)" srcset="assets/overflowbar-mobile-light.webp" />
+    <source media="(prefers-color-scheme: dark)" srcset="assets/overflowbar-dark.webp" />
+    <img src="assets/overflowbar-light.webp" width="100%" alt="OverflowBar" />
   </picture>
 </h1>
 
@@ -12,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="assets/download.svg#zh" width="232" alt="下载 Mac 版 OverflowBar（DMG）" /></a>
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg"><img src="assets/download.svg#zh" width="220" alt="下载 Mac 版 OverflowBar（DMG）" /></a>
   <br />
   <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · 免费开源 · 支持 macOS 15、26 和 27</sub>
 </p>
