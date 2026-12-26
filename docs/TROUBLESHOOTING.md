@@ -44,7 +44,7 @@ OverflowBar 1.6.0 supports macOS 27. Choose **Edit Layout…**, assign the apps 
 
 **How do I restore every icon?** In the layout editor, choose **Layout Actions → Reset Icon Selection…** and confirm **Reset Icon Selection**. Quitting also shows the icons without clearing your saved selection.
 
-**Will an in-app update downgrade my version?** No. Sparkle does not automatically downgrade. The previous stable [v1.5.1 release](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.5.1) remains available for manual rollback.
+**Will an in-app update downgrade my version?** No. Sparkle does not automatically downgrade. The previous stable [v1.6.3 release](https://github.com/EvanProgramming/OverflowBar/releases/tag/v1.6.3) remains available for manual rollback.
 
 **How do I uninstall?** Quit OverflowBar, then remove it from Applications. Quitting reveals the icons. See [Installation](INSTALLATION.md#uninstall).
 

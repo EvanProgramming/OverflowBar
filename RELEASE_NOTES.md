@@ -1,19 +1,25 @@
-# OverflowBar 1.6.3 — A little Christmas delivery
+# OverflowBar 1.6.4
 
-On December 24 or 25, click OverflowBar in your menu bar and leave the second row open for a moment. There’s a present on its way from your icons.
+If your icons stop moving after an update, look for **Repair Access…** in setup. It clears the old permission entry for you after you confirm. Approve the current copy when macOS asks, then choose **Resume OverflowBar**. Your layout and pending edits stay in place.
 
-## Inside the card
+## Setup and permissions
 
-Press **Replay** (⌘R) to send the present flying again, or **Let it snow** (Space) to send a flurry across the village. Escape closes the card.
+- A short animation shows where to drag the app icon and which switch to turn on. If OverflowBar is already in the list, just turn it on. You can replay the example. With Reduce Motion on, you’ll see a still illustration.
+- **Accessibility** is the only permission you need to arrange icons and open menus. **Screen Recording** is optional for live previews on macOS 15 and 26. If macOS offers **Later**, choose it and reopen the second row. OverflowBar checks for access in the background. If a restart is still required, your draft is saved.
+- Setup, the layout editor and Year in Review now use a built-in macOS wallpaper. On macOS 26 and later, the previews use native Liquid Glass.
 
-The surprise plays automatically once across both days. If the delivery is interrupted before the card finishes opening, it can try again next time. If you already saw the card in 1.6.2, that still counts. After closing the card, right-click OverflowBar and choose **Replay Christmas Card…**.
+[See the setup preview](https://github.com/EvanProgramming/OverflowBar/blob/v1.6.4/docs/USAGE.md#first-launch) · [Watch the permission guide](https://github.com/EvanProgramming/OverflowBar/blob/v1.6.4/docs/assets/permission-guide.gif)
 
-Hovering shows the decorated row without opening the card. With Reduce Motion enabled, you’ll get a still postcard. The regular row returns on December 26, according to your Mac’s clock.
+## Editing your menu bar
 
-Thank you for making room for OverflowBar on your Mac. Merry Christmas!
+- Press **⌘F** to find an icon by name or status. **⌘Z** undoes an edit, even if you just clicked **Discard**. Close the editor or restart OverflowBar and your unfinished layout will still be there.
+- On macOS 15 and 26, fresh installs leave new icons in the menu bar by default. Change this in **Settings → General**. Existing layouts keep their previous behavior.
+- If an icon doesn’t respond, OverflowBar helps you find the original in the menu bar. You can keep using the other icons.
+
+[See the layout editor](https://github.com/EvanProgramming/OverflowBar/blob/v1.6.4/docs/assets/layout-preview.png)
 
 ## Update or install
 
-Choose **Settings → Check for Updates…** in OverflowBar, or [download OverflowBar 1.6.3 for Mac](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg) and drag it to Applications. The universal build supports Apple silicon and Intel on macOS 15 and later.
+Choose **Settings → General → Check for Updates…** or [download OverflowBar 1.6.4](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg) and drag it to Applications.
 
-This community build is ad-hoc signed and has not been notarized. macOS may ask you to grant permissions again. [Installation help](https://overflowbar.top/install/)
+The universal build supports Apple silicon and Intel Macs with macOS 15 or later. macOS 27 uses per-app menu bar switches and app icons. This free community build uses ad hoc signing and hasn’t been notarized by Apple. macOS may ask you to approve access again. [Installation and update help](https://github.com/EvanProgramming/OverflowBar/blob/v1.6.4/docs/INSTALLATION.md)

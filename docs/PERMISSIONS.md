@@ -1,6 +1,6 @@
 # Permissions
 
-You only need Accessibility to arrange icons and open their menus. Screen Recording is optional. These instructions describe the [source build](DEVELOPMENT.md). Earlier releases may show **Enable…** and **Continue** instead.
+You only need Accessibility to arrange icons and open their menus. Screen Recording is optional. These instructions apply to OverflowBar 1.6.4. Earlier releases may show **Enable…** and **Continue** instead.
 
 ## Accessibility
 

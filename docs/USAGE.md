@@ -2,11 +2,11 @@
 
 ## First launch
 
-Click the sample menu bar in **OverflowBar Setup** to open and close the second row. The preview uses a built-in macOS wallpaper and sample icons. You can try it before granting any permissions. The screens below show the [source build](DEVELOPMENT.md). Earlier releases may have different buttons.
+Click the sample menu bar in **OverflowBar Setup** to open and close the second row. The preview uses a built-in macOS wallpaper and sample icons. You can try it before granting any permissions. These steps apply to OverflowBar 1.6.4. Earlier releases may have different buttons.
 
 <p><img src="assets/setup-example.png" width="536" alt="OverflowBar Setup with a sample second row and an Allow Accessibility button"></p>
 
-1. Click **Allow Accessibility…** and follow the macOS prompt. If setup offers **Open System Settings…**, use it to turn on OverflowBar or open the system app picker.
+1. Click **Allow Accessibility…** and follow the macOS prompt. If the app is missing from the list, [watch the drag example](assets/permission-guide.gif). If setup offers **Open System Settings…**, use it to turn on OverflowBar or open the system app picker.
 2. Click **Choose Icons** or **Choose Apps** to open **Menu Bar Layout**. Closing required setup quits OverflowBar without changing your layout.
 3. For live previews on macOS 15 and 26, open **Settings → Permissions** and [allow Screen Recording](PERMISSIONS.md#screen--system-audio-recording). You can skip this step.
 

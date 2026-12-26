@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.4 — 2026-12-27
+
+- Add **Repair Access…** for permissions left behind by a previous build. Confirm the affected permission and approve the new copy without removing the old entry by hand.
+- Show an animated drag and switch example alongside System Settings. Replay it on demand or see a still guide with Reduce Motion.
+- Check live preview access in the background after approval on macOS 15 and 26. Keep the layout draft and return to Permissions if macOS requires a restart.
+- Add search, undo and redo to the layout editor. Keep unfinished edits across restarts and let users choose where new icons appear.
+- Use a built-in macOS wallpaper in setup, the editor and Year in Review. Render the previews with native Liquid Glass on macOS 26 and later.
+- Keep other icons usable when a menu fails to open and point to the original icon in the menu bar.
+
 ## 1.6.3 — 2026-12-25
 
 - Add **Replay** (⌘R) to the card and **Replay Christmas Card…** to the status menu.

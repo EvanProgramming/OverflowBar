@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">
     <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-zh.png" width="220" height="60" alt="下载 Mac 版" /></picture>
   </a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">下载 DMG</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · 免费开源 · macOS&nbsp;15、26&nbsp;和&nbsp;27</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">下载 DMG</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.4</a> · 免费开源 · macOS&nbsp;15、26&nbsp;和&nbsp;27</sub>
 </p>
 
 <p align="center">
@@ -47,7 +47,7 @@
 
 ## 安装
 
-打开 [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg)，把 **OverflowBar** 拖进「应用程序」，从那里打开。Apple 芯片和 Intel Mac 共用一个安装包。Intel Mac 和 macOS 15 尚未完成真机验证。[兼容性说明](docs/INSTALLATION.md#compatibility)
+打开 [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg)，把 **OverflowBar** 拖进「应用程序」，从那里打开。Apple 芯片和 Intel Mac 共用一个安装包。Intel Mac 和 macOS 15 尚未完成真机验证。[兼容性说明](docs/INSTALLATION.md#compatibility)
 
 <details>
 <summary><strong>用 Homebrew 安装</strong></summary>
@@ -70,7 +70,7 @@ brew install --cask EvanProgramming/overflowbar/overflowbar</code></pre>
 3. 想暂停同步时，点菜单栏里的 OverflowBar 图标 <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> 展开第二排，再点网盘图标，弹出来的还是网盘自己的菜单。
 
 <p align="center">
-  <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png" width="620" height="451" alt="布局编辑器里，邮件留在菜单栏，快捷指令和音乐放在第二排" /></a><br />
+  <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png" width="620" height="482" alt="布局编辑器里，邮件留在菜单栏，快捷指令和音乐放在第二排" /></a><br />
   <sub>邮件留在上面，快捷指令和音乐放在第二排。</sub>
 </p>
 
@@ -87,9 +87,16 @@ macOS 15 和 26 可以按图标选。**macOS 27** 用系统的菜单栏开关，
 | 模拟右键 | <kbd>Shift</kbd> + <kbd>回车</kbd> |
 | 收起 | <kbd>Esc</kbd> |
 
-在布局编辑器里，按 <kbd>回车</kbd> 把选中的图标移到另一排，按 <kbd>⌘</kbd> + <kbd>回车</kbd> 应用修改。
+在布局编辑器里，按 <kbd>⌘F</kbd> 查找图标，按 <kbd>回车</kbd> 把选中的图标移到另一排，按 <kbd>⌘Z</kbd> 撤销。按 <kbd>⌘</kbd> + <kbd>回车</kbd> 应用修改。
 
 ## 常见问题
+
+<details>
+<summary><strong>更新后图标移不动了，怎么办？</strong></summary>
+
+如果设置向导里出现 **Repair Access…**，点一下，确认修复后按 macOS 的提示重新授权。原有布局和还没应用的修改都会保留。[查看权限说明](docs/PERMISSIONS.md#after-replacing-a-local-build)
+
+</details>
 
 <details>
 <summary><strong>可以不开「屏幕录制」吗？</strong></summary>

@@ -13,11 +13,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">
+  <a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">
     <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-en.png" width="220" height="60" alt="Download for Mac" /></picture>
   </a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg">Download</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.3</a> · Free &amp; open source · macOS&nbsp;15+</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">Download</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.4</a> · Free &amp; open source · macOS&nbsp;15+</sub>
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@
 
 ## Installation
 
-Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.3/OverflowBar-1.6.3.dmg), drag **OverflowBar** to **Applications**, then launch it from there. The [universal build](docs/INSTALLATION.md#compatibility) includes both Apple silicon and Intel versions.
+Open the [DMG](https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg), drag **OverflowBar** to **Applications**, then launch it from there. The [universal build](docs/INSTALLATION.md#compatibility) includes both Apple silicon and Intel versions.
 
 <details>
 <summary><strong>Install with Homebrew</strong></summary>
@@ -69,7 +69,7 @@ Your sync app runs all day. How often do you click its icon?
 3. Next time you want to pause a transfer, click the OverflowBar symbol <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> in your menu bar, then the sync icon. You’ll see the same menu you always use.
 
 <p align="center">
-  <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/layout-preview.png" width="620" height="451" alt="Menu Bar Layout with Music and Shortcuts checked for the second row and Mail unchecked" /></a><br />
+  <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png" width="620" height="482" alt="Menu Bar Layout with Music and Shortcuts checked for the second row and Mail unchecked" /></a><br />
   <sub>Mail stays in the menu bar. Shortcuts and Music share the second row.</sub>
 </p>
 
@@ -86,9 +86,16 @@ On macOS 15 and 26, you can move individual icons. On [macOS 27](RELEASE_NOTES_M
 | Right-click it | <kbd>Shift</kbd> + <kbd>Return</kbd> |
 | Close the row | <kbd>Esc</kbd> |
 
-In the layout editor, <kbd>Return</kbd> moves the selected icon between rows. <kbd>⌘</kbd> + <kbd>Return</kbd> applies your changes.
+In the layout editor, press <kbd>⌘F</kbd> to find an icon, <kbd>Return</kbd> to move it between rows, and <kbd>⌘Z</kbd> to undo. Press <kbd>⌘</kbd> + <kbd>Return</kbd> to apply your changes.
 
 ## Common questions
+
+<details>
+<summary><strong>What if my icons stop moving after an update?</strong></summary>
+
+Choose **Repair Access…** in setup if it appears. Confirm the repair and approve OverflowBar when macOS asks. Your layout and pending edits stay in place. [Permission guide](docs/PERMISSIONS.md#after-replacing-a-local-build)
+
+</details>
 
 <details>
 <summary><strong>Can I skip Screen Recording?</strong></summary>
