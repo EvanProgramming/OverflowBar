@@ -8,8 +8,8 @@
 </h1>
 
 <p align="center">
-  <strong>A second row for your menu bar.</strong><br />
-  Tuck icons away. Your apps keep running.
+  <strong>Make room in your Mac menu bar with a second row.</strong><br />
+  Click OverflowBar to reveal the icons you tucked away. Click an icon to open the app’s own menu.
 </p>
 
 <p align="center">
@@ -17,32 +17,21 @@
     <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-en.png" width="220" height="60" alt="Download for Mac" /></picture>
   </a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">Download</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.4</a> · Free &amp; open source · macOS&nbsp;15+</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">Download</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.4</a> · Free &amp; open source · macOS&nbsp;15+ · <a href="README.zh-CN.md">简体中文</a></sub>
 </p>
 
 <p align="center">
-  <a href="https://overflowbar.top/#how-it-works">Demo</a> ·
+  <a href="https://github.com/EvanProgramming/OverflowBar/raw/6f4f8f2104b5e8fa2eb10597b37b81ecf6d04874/assets/overflowbar-demo.mp4"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@6f4f8f2104b5e8fa2eb10597b37b81ecf6d04874/assets/overflowbar-demo.gif" width="640" alt="OverflowBar 1.6.4 reveals the second row. Clicking the cloud icon opens the sample app Demo Drive’s own menu with Pause Syncing." /></a><br />
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/raw/6f4f8f2104b5e8fa2eb10597b37b81ecf6d04874/assets/overflowbar-demo.mp4">7-second demo (MP4)</a> · Demo Drive is a sample app that syncs local test files.</sub>
+</p>
+
+<p align="center">
   <a href="https://overflowbar.top/">Website</a> ·
-  <a href="docs/README.md">Docs</a> ·
-  <a href="README.zh-CN.md">简体中文</a>
-</p>
-
-<details align="center">
-<summary><strong>Open the second row</strong></summary>
-
-<p align="center">
-  <br />
-  <a href="docs/USAGE.md#open-an-icon"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/second-row-redesign.png" width="440" height="172" alt="OverflowBar’s second row with five icons and the optional layout and settings buttons" /></a><br />
-  <sub>Your original menus are still a click away.</sub>
-</p>
-
-<p align="center">
   <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="docs/README.md">Docs</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="RELEASE_NOTES.md">What’s new</a>
 </p>
-
-</details>
 
 ## Installation
 
@@ -62,15 +51,15 @@ The community build is ad-hoc signed and hasn’t been notarized. If macOS block
 
 ## Try it with one icon
 
-Your sync app runs all day. How often do you click its icon?
+Your cloud drive can sync in the background. You might only need its menu when you switch to a hotspot and want to pause a transfer.
 
 1. Try the sample menu bar in [OverflowBar Setup](docs/USAGE.md#first-launch). Allow **Accessibility** so OverflowBar can move icons and open their menus, then open the layout editor.
 2. In **Menu Bar Layout**, drag the sync icon to **Second Row** or tick its checkbox. Click **Apply** to hide the original.
-3. Next time you want to pause a transfer, click the OverflowBar symbol <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> in your menu bar, then the sync icon. You’ll see the same menu you always use.
+3. Click the OverflowBar symbol <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> in your menu bar, then the sync icon. Choose **Pause Syncing** from the app’s usual menu.
 
 <p align="center">
   <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png" width="620" height="482" alt="Menu Bar Layout with Music and Shortcuts checked for the second row and Mail unchecked" /></a><br />
-  <sub>Mail stays in the menu bar. Shortcuts and Music share the second row.</sub>
+  <sub>Another example with Mail in the menu bar and Shortcuts and Music in the second row.</sub>
 </p>
 
 To bring an icon back, right-click OverflowBar, choose **Edit Layout…**, uncheck the icon and click **Apply**. **Discard** cancels pending changes.

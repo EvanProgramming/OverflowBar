@@ -8,8 +8,8 @@
 </h1>
 
 <p align="center">
-  <strong>给 Mac 的菜单栏加一排。</strong><br />
-  图标收起来，App 照常运行。
+  <strong>Mac 菜单栏挤满了？把不常点的图标收进第二排。</strong><br />
+  点一下 OverflowBar 展开第二排，再点图标，打开的还是 App 自己的菜单。
 </p>
 
 <p align="center">
@@ -17,33 +17,22 @@
     <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/mac-button-zh.png" width="220" height="60" alt="下载 Mac 版" /></picture>
   </a>
   <br />
-  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">下载 DMG</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.4</a> · 免费开源 · macOS&nbsp;15、26&nbsp;和&nbsp;27</sub>
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/releases/download/v1.6.4/OverflowBar-1.6.4.dmg">下载 DMG</a> · <a href="https://github.com/EvanProgramming/OverflowBar/releases/latest">v1.6.4</a> · 免费开源 · macOS&nbsp;15、26&nbsp;和&nbsp;27 · <a href="README.md">English</a></sub>
 </p>
 
 <p align="center">
-  <a href="https://overflowbar.top/zh/#how-it-works">演示</a> ·
+  <a href="https://github.com/EvanProgramming/OverflowBar/raw/6f4f8f2104b5e8fa2eb10597b37b81ecf6d04874/assets/overflowbar-demo.zh-CN.mp4"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@6f4f8f2104b5e8fa2eb10597b37b81ecf6d04874/assets/overflowbar-demo.zh-CN.gif" width="640" alt="在 OverflowBar 1.6.4 展开第二排，点示例网盘 Demo Drive 的云朵图标，原生菜单里可以选「Pause Syncing」暂停同步" /></a><br />
+  <sub><a href="https://github.com/EvanProgramming/OverflowBar/raw/6f4f8f2104b5e8fa2eb10597b37b81ecf6d04874/assets/overflowbar-demo.zh-CN.mp4">7 秒演示（MP4）</a> · 示例网盘 Demo Drive 只同步本机的测试文件。</sub>
+</p>
+
+<p align="center">
   <a href="https://overflowbar.top/zh/">中文官网</a> ·
-  <a href="docs/README.md">指南</a> ·
-  <a href="README.md">English</a>
-</p>
-
-<details align="center">
-<summary><strong>展开第二排</strong></summary>
-
-<p align="center">
-  <br />
-  <a href="docs/USAGE.md#open-an-icon"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/docs/assets/second-row-redesign.png" width="440" height="172" alt="展开的第二排，右侧是可选的布局和设置按钮" /></a><br />
-  <sub>点图标，打开的还是 App 自己的菜单。</sub>
-</p>
-
-<p align="center">
   <a href="#键盘快捷键">快捷键</a> ·
+  <a href="docs/README.md">指南</a> ·
   <a href="https://overflowbar.top/zh/help/">帮助</a> ·
   <a href="PRIVACY.md">隐私说明</a> ·
   <a href="RELEASE_NOTES.md">新版变化</a>
 </p>
-
-</details>
 
 ## 安装
 
@@ -63,15 +52,15 @@ brew install --cask EvanProgramming/overflowbar/overflowbar</code></pre>
 
 ## 先挪一个图标试试
 
-网盘得一直开着同步文件，但一天能点几次网盘图标？
+拿网盘试试。平时让它在后台同步，连上手机热点时再点开菜单暂停同步。
 
 1. 在 [OverflowBar Setup](docs/USAGE.md#first-launch) 里点一下示例菜单栏，试试第二排。按提示给 OverflowBar 开启「辅助功能」，再进入布局编辑器。
 2. 在 **Menu Bar Layout** 里，把网盘图标拖到 **Second Row**，或勾选右侧的方框。点 **Apply**，原来的图标就会隐藏。
-3. 想暂停同步时，点菜单栏里的 OverflowBar 图标 <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> 展开第二排，再点网盘图标，弹出来的还是网盘自己的菜单。
+3. 点菜单栏里的 OverflowBar 图标 <picture><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@a87c4b5c77cb602f9b2b61eab830ef9bf54b4c60/assets/menu-bar-symbol.svg" width="18" height="16" alt="" /></picture> 展开第二排，再点网盘图标，从原来的菜单里选「暂停同步」。
 
 <p align="center">
   <a href="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png"><img src="https://cdn.jsdelivr.net/gh/EvanProgramming/OverflowBar@4298a42029c0c5662cfa8a7da17ece49ee6b55d5/docs/assets/layout-preview.png" width="620" height="482" alt="布局编辑器里，邮件留在菜单栏，快捷指令和音乐放在第二排" /></a><br />
-  <sub>邮件留在上面，快捷指令和音乐放在第二排。</sub>
+  <sub>也可以像图里这样，邮件留在上面，快捷指令和音乐放在第二排。</sub>
 </p>
 
 想挪回来，右键点 OverflowBar，选 **Edit Layout…**，取消勾选，再点 **Apply**。还没应用的修改可以点 **Discard** 放弃。
